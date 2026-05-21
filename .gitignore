@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+ios/
+android/
+*.tsbuildinfo
+.env
+.env.local
+_check.tsconfig.json
+_local_check.json

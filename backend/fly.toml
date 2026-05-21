@@ -1,0 +1,31 @@
+# Fly.io-Konfiguration — `fly launch` nutzt diese Datei automatisch.
+# Free-Tier deckt ein kleines Backend wie dieses ab.
+app = "politclarity-backend"
+primary_region = "fra"  # Frankfurt — niedrige Latenz aus Deutschland
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 3030
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1   # immer mindestens 1 instance laufen lassen (für Cron)
+
+[[http_service.checks]]
+  grace_period = "10s"
+  interval = "30s"
+  method = "GET"
+  path = "/api/v1/health"
+  protocol = "http"
+  timeout = "5s"
+
+[env]
+  NODE_ENV = "production"
+  REFRESH_MINUTES = "15"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256

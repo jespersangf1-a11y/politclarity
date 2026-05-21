@@ -1,0 +1,54 @@
+// Bundestag DIP — https://search.dip.bundestag.de
+// Auth: API-Key als HTTP-Header (nicht mehr als URL-Param laut Doku 2024)
+// Doku: https://dip.bundestag.de/über-dip/hilfe/api
+// Falls kein eigener Key vorhanden, wird man auf einen Public-Test-Key zurückfallen,
+// der gelegentlich rotiert. Setze DIP_API_KEY in .env wenn du einen eigenen hast.
+
+const DIP_BASE = 'https://search.dip.bundestag.de/api/v1';
+const DIP_API_KEY = process.env.DIP_API_KEY || 'I9FKdC2.hbfefNWCY336dL6x62vfwNKpoN2RZ1Q5Mb';
+
+export interface DipVorgang {
+  id: string;
+  titel: string;
+  vorgangstyp: string;
+  initiative: string[];
+  beratungsstand?: string;
+  datum?: string;
+  url?: string;
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const url = `${DIP_BASE}${path}${path.includes('?') ? '&' : '?'}format=json`;
+  const res = await fetch(url, {
+    headers: {
+      'Authorization': `ApiKey ${DIP_API_KEY}`,
+      'Accept': 'application/json',
+      'User-Agent': 'politclarity-backend/0.1',
+    },
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`DIP ${path}: HTTP ${res.status}${body ? ' — ' + body.slice(0, 200) : ''}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function fetchRecentVorgaenge(limit = 30): Promise<DipVorgang[]> {
+  try {
+    // f.zuordnung=BT filtert auf Bundestags-Vorgänge
+    const data: any = await fetchJson(`/vorgang?f.zuordnung=BT&format=json`);
+    const docs = data.documents || [];
+    return docs.slice(0, limit).map((v: any) => ({
+      id: String(v.id),
+      titel: v.titel || 'Ohne Titel',
+      vorgangstyp: v.vorgangstyp || '',
+      initiative: v.initiative || [],
+      beratungsstand: v.beratungsstand || undefined,
+      datum: v.datum || undefined,
+      url: v.id ? `https://dip.bundestag.de/vorgang/${v.id}` : undefined,
+    }));
+  } catch (e: any) {
+    console.warn('[DIP] fetchRecentVorgaenge failed:', e.message);
+    return [];
+  }
+}

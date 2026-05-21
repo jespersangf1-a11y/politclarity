@@ -1,0 +1,188 @@
+import { fetchContent, FetchedContent } from '../adapters/contentFetcher';
+import { complete, isAnthropicAvailable } from '../adapters/anthropic';
+
+export type MediaFormat = 'talkshow' | 'podcast' | 'artikel' | 'video' | 'rede' | 'social';
+export type Depth = 'quick' | 'standard' | 'deep';
+
+export interface AnalyzeRequest {
+  url?: string;
+  text?: string;
+  format: MediaFormat;
+  depth: Depth;
+  focuses: string[];
+  userPrompt?: string;
+}
+
+export interface AnalysisResponse {
+  format: MediaFormat;
+  source: string;
+  title: string;
+  date: string;
+  duration?: string;
+  oneSentence: string;
+  worumGehtsBei: string;
+  bigPicture: string;
+  participants: { name: string; rolle: string; haltung: string; zugewieseneAussagen: number }[];
+  themes: { title: string; summary: string }[];
+  factClaims: { claim: string; by: string; status: 'bestätigt' | 'bestritten' | 'teilweise' | 'unbelegt'; detail: string; sources?: string[] }[];
+  talkingPointsSpotted: { phrase: string; frame: string; einordnung: string }[];
+  rotFlaggenSpotted: string[];
+  takeaways: string[];
+  nextActions: { label: string; type: 'topic' | 'diskurs' | 'politician' | 'url' | 'glossar'; url?: string }[];
+  empfehlung: 'gut-recherchiert' | 'hoertenswert' | 'oberflaechlich' | 'mit-vorsicht';
+  empfehlungBegruendung: string;
+  zeitErsparnis?: string;
+  provenance: {
+    mode: 'llm' | 'heuristic' | 'mock-fallback';
+    contentBytes?: number;
+    sourceUrl?: string;
+    note?: string;
+  };
+}
+
+function buildSystemPrompt(): string {
+  return `Du bist die Analyse-Pipeline von POLITclarity. Du bekommst den Text einer politischen Quelle (Talkshow-Transkript, Podcast-Folge, Artikel, Rede). Deine Aufgabe: strukturierte Analyse als JSON.
+
+WICHTIGE REGELN:
+- Antworte AUSSCHLIESSLICH mit gültigem JSON, kein Markdown, keine Erklärung davor oder danach.
+- Bewerte Aussagen, nicht Personen.
+- Faktencheck-Status: "bestätigt" wenn empirisch belegbar, "bestritten" wenn Studien widersprechen, "teilweise" wenn nur unter Bedingungen wahr, "unbelegt" wenn keine seriöse Quelle den Anspruch stützt.
+- Bei dünner Datenlage: lieber weniger Behauptungen mit hoher Sicherheit als viele schwache.
+- Schreibe auf Deutsch.
+
+SCHEMA:
+{
+  "oneSentence": "string — die ganze Quelle in einem Satz",
+  "worumGehtsBei": "string — 2-3 Sätze Inhaltsübersicht",
+  "bigPicture": "string — politischer Rahmen, warum jetzt relevant",
+  "participants": [{ "name": "string", "rolle": "string", "haltung": "string", "zugewieseneAussagen": number }],
+  "themes": [{ "title": "string", "summary": "string" }],
+  "factClaims": [{ "claim": "string", "by": "string", "status": "bestätigt|bestritten|teilweise|unbelegt", "detail": "string", "sources": ["string"] }],
+  "talkingPointsSpotted": [{ "phrase": "string", "frame": "string", "einordnung": "string" }],
+  "rotFlaggenSpotted": ["string"],
+  "takeaways": ["string", "string", ...],
+  "nextActions": [{ "label": "string", "type": "topic|diskurs|politician|url|glossar", "url": "optional string" }],
+  "empfehlung": "gut-recherchiert|hoertenswert|oberflaechlich|mit-vorsicht",
+  "empfehlungBegruendung": "string",
+  "zeitErsparnis": "optional string"
+}`;
+}
+
+function buildUserPrompt(content: { title: string; text: string; publisher: string; publishedAt?: string }, req: AnalyzeRequest): string {
+  const focusList = req.focuses.length > 0 ? req.focuses.join(', ') : 'alle Felder';
+  const depthDesc =
+    req.depth === 'quick' ? 'kurz und prägnant, nur die 3-5 wichtigsten Punkte' :
+    req.depth === 'standard' ? 'angemessen detailliert, 5-8 Themen und Faktenchecks' :
+    'umfassend, alle relevanten Details und Talking Points';
+
+  const userFocus = req.userPrompt ? `\n\nNUTZER-FOKUS (besonders beachten): ${req.userPrompt}` : '';
+
+  return `FORMAT: ${req.format}
+ANALYSE-TIEFE: ${depthDesc}
+FOKUSBEREICHE: ${focusList}${userFocus}
+
+QUELLE:
+Titel: ${content.title}
+Publisher: ${content.publisher}
+${content.publishedAt ? `Veröffentlicht: ${content.publishedAt}` : ''}
+
+INHALT:
+${content.text.slice(0, 24000)}${content.text.length > 24000 ? '\n\n[gekürzt — der Volltext war länger]' : ''}
+
+Liefere die Analyse als JSON nach dem oben definierten Schema.`;
+}
+
+function parseLLMJson(raw: string): any {
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  return JSON.parse(cleaned);
+}
+
+function buildHeuristicAnalysis(content: FetchedContent, req: AnalyzeRequest): Partial<AnalysisResponse> {
+  const words = content.text.split(/\s+/).filter(Boolean);
+  const wc = words.length;
+  const firstSentences = content.text.split(/(?<=[.!?])\s+/).slice(0, 4).join(' ');
+
+  return {
+    oneSentence: `${content.title} — ${wc < 100 ? 'Kurzes Material aus' : 'Beitrag von'} ${content.publisher}.`,
+    worumGehtsBei: firstSentences || 'Inhalt konnte aus der URL extrahiert werden, eine strukturierte Zusammenfassung ist ohne LLM-Anbindung nicht möglich.',
+    bigPicture: 'Politischer Rahmen wird nur mit LLM-Pipeline erkannt. Aktuell läuft die heuristische Analyse: extrahierter Volltext ist verfügbar, strukturierte Einordnung nicht.',
+    participants: [],
+    themes: [{ title: 'Inhalt erkannt', summary: `Wortzahl: ${wc}. Erste Sätze: ${firstSentences.slice(0, 240)}…` }],
+    factClaims: [],
+    talkingPointsSpotted: [],
+    rotFlaggenSpotted: [],
+    takeaways: [
+      `${content.publisher} hat einen ${req.format} mit ${wc} Wörtern publiziert.`,
+      'Für strukturierte Faktenchecks und Talking-Point-Erkennung muss eine LLM-Anbindung konfiguriert sein (ANTHROPIC_API_KEY im Backend).',
+    ],
+    nextActions: [{ label: 'Original-Quelle öffnen', type: 'url', url: content.url }],
+    empfehlung: 'hoertenswert',
+    empfehlungBegruendung: 'Heuristische Analyse ohne LLM. Der Volltext liegt vor, aber strukturierte Bewertung fehlt.',
+  };
+}
+
+export async function analyzeMedia(req: AnalyzeRequest): Promise<AnalysisResponse> {
+  let fetched: FetchedContent | null = null;
+  let directText: { title: string; text: string; publisher: string } | null = null;
+
+  if (req.url) {
+    fetched = await fetchContent(req.url);
+  } else if (req.text) {
+    directText = {
+      title: req.text.split('\n')[0].slice(0, 120) || 'Eingefügter Text',
+      text: req.text,
+      publisher: 'Eigene Eingabe',
+    };
+  } else {
+    throw new Error('Weder URL noch Text übergeben');
+  }
+
+  const content = fetched || directText!;
+  const date = fetched?.publishedAt
+    ? new Date(fetched.publishedAt).toLocaleDateString('de-DE')
+    : new Date().toLocaleDateString('de-DE');
+
+  if (isAnthropicAvailable()) {
+    try {
+      const raw = await complete({
+        system: buildSystemPrompt(),
+        user: buildUserPrompt(content, req),
+        maxTokens: req.depth === 'deep' ? 3600 : req.depth === 'standard' ? 2400 : 1200,
+      });
+      const parsed = parseLLMJson(raw);
+      return {
+        format: req.format,
+        source: content.publisher,
+        title: content.title,
+        date,
+        ...parsed,
+        provenance: { mode: 'llm', contentBytes: fetched?.bytesRead, sourceUrl: fetched?.url },
+      };
+    } catch (e: any) {
+      console.warn('[analyze] LLM failed, fallback to heuristic:', e.message);
+    }
+  }
+
+  if (fetched) {
+    const heuristic = buildHeuristicAnalysis(fetched, req);
+    return {
+      format: req.format,
+      source: content.publisher,
+      title: content.title,
+      date,
+      themes: [], participants: [], factClaims: [], talkingPointsSpotted: [],
+      rotFlaggenSpotted: [], takeaways: [], nextActions: [],
+      empfehlung: 'hoertenswert', empfehlungBegruendung: '',
+      oneSentence: '', worumGehtsBei: '', bigPicture: '',
+      ...heuristic,
+      provenance: {
+        mode: 'heuristic',
+        contentBytes: fetched.bytesRead,
+        sourceUrl: fetched.url,
+        note: 'Kein ANTHROPIC_API_KEY gesetzt — nur Volltext-Extraktion, keine strukturierte Analyse.',
+      },
+    };
+  }
+
+  throw new Error('Ohne URL und ohne LLM-Anbindung kann der Text nicht strukturiert analysiert werden');
+}

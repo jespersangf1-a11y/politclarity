@@ -1,6 +1,8 @@
 // Holt eine URL und extrahiert daraus lesbaren Text.
 // Unterstützt: HTML-Seiten (article extraction), RSS/Atom-Feeds, plain text.
 
+import { safeFetch, SsrfError } from './safeFetch';
+
 const MAX_BYTES = 2_000_000; // 2 MB Limit
 const FETCH_TIMEOUT_MS = 12_000;
 
@@ -81,58 +83,63 @@ function extractArticleBody(html: string): string {
   return stripHtml(html);
 }
 
-export async function fetchContent(url: string): Promise<FetchedContent> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
+export async function fetchContent(
+  url: string,
+  fetcher: typeof safeFetch = safeFetch,
+): Promise<FetchedContent> {
+  let res: Response;
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'follow',
+    // safeFetch validiert die Ziel-URL (und jede Redirect-Location) gegen private/interne
+    // Adressbereiche und übernimmt Timeout + Redirect-Handling.
+    res = await fetcher(url, {
+      timeoutMs: FETCH_TIMEOUT_MS,
+      maxBytes: MAX_BYTES,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; politclarity-bot/0.1; +https://politclarity.de)',
         'Accept': 'text/html,application/xhtml+xml,application/xml,*/*',
         'Accept-Language': 'de-DE,de;q=0.9,en;q=0.5',
       },
     });
-    clearTimeout(timer);
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  } catch (e) {
+    if (e instanceof SsrfError) {
+      throw new Error('nicht erlaubte Ziel-URL');
     }
-    const contentType = res.headers.get('content-type') || '';
-    const reader = res.body?.getReader();
-    if (!reader) throw new Error('Antwort ohne Body');
-
-    let bytes = 0;
-    const chunks: Uint8Array[] = [];
-    while (bytes < MAX_BYTES) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (value) { chunks.push(value); bytes += value.length; }
-      if (bytes >= MAX_BYTES) break;
-    }
-    try { await reader.cancel(); } catch {}
-
-    const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
-    const decoder = new TextDecoder('utf-8', { fatal: false });
-    const raw = decoder.decode(buffer);
-
-    const title = extractTitle(raw);
-    const publisher = extractPublisher(raw, url);
-    const publishedAt = extractPublishedAt(raw);
-    const text = extractArticleBody(raw);
-
-    return {
-      url,
-      title,
-      text,
-      publisher,
-      publishedAt,
-      contentType,
-      bytesRead: bytes,
-    };
-  } finally {
-    clearTimeout(timer);
+    throw e;
   }
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  }
+  const contentType = res.headers.get('content-type') || '';
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error('Antwort ohne Body');
+
+  let bytes = 0;
+  const chunks: Uint8Array[] = [];
+  while (bytes < MAX_BYTES) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (value) { chunks.push(value); bytes += value.length; }
+    if (bytes >= MAX_BYTES) break;
+  }
+  try { await reader.cancel(); } catch {}
+
+  const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const raw = decoder.decode(buffer);
+
+  const title = extractTitle(raw);
+  const publisher = extractPublisher(raw, url);
+  const publishedAt = extractPublishedAt(raw);
+  const text = extractArticleBody(raw);
+
+  return {
+    url,
+    title,
+    text,
+    publisher,
+    publishedAt,
+    contentType,
+    bytesRead: bytes,
+  };
 }

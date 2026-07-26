@@ -1,6 +1,7 @@
 // SSRF-Schutz + Timeout-Wrapper fuer alle ausgehenden HTTP-Requests des Backends.
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { Agent } from "undici";
 
 export class SsrfError extends Error {
   constructor(message: string) {
@@ -87,6 +88,13 @@ function isBlockedIPv6(ip: string): boolean {
   const allZero = b.every((x) => x === 0);
   if (allZero) return true; // :: unspecified
   if (b.slice(0, 15).every((x) => x === 0) && b[15] === 1) return true; // ::1 loopback
+  // IPv4-kompatibel (veraltet) ::a.b.c.d: Bytes 0-11 alle 0, aber weder :: noch ::1
+  // (beide oben bereits behandelt) -> letzte 4 Bytes als IPv4 pruefen. Deckt z.B.
+  // ::127.0.0.1, ::10.0.0.1, ::169.254.169.254 ab, die sonst durchrutschen wuerden.
+  const first12Zero = b.slice(0, 12).every((x) => x === 0);
+  if (first12Zero) {
+    return isBlockedIPv4(`${b[12]}.${b[13]}.${b[14]}.${b[15]}`);
+  }
   if ((b[0] & 0xfe) === 0xfc) return true; // fc00::/7 unique-local
   if (b[0] === 0xfe && (b[1] & 0xc0) === 0x80) return true; // fe80::/10 link-local
   if (b[0] === 0xff) return true; // ff00::/8 multicast
@@ -100,7 +108,22 @@ function isBlockedIp(ip: string): boolean {
   return true; // unbekanntes Format -> fail closed
 }
 
-export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
+export interface PinnedAddress {
+  address: string;
+  family: 4 | 6;
+}
+
+// Loest den Host einer URL EINMAL auf, validiert alle Records gegen die Blockliste und
+// gibt genau die validierte Adresse zurueck, auf die spaeter die tatsaechliche Verbindung
+// gepinnt wird. Wirft SsrfError bei jedem Verstoss (Schema, Parsing, interne Adresse).
+//
+// Wichtig fuer DNS-Rebinding-Schutz: der Aufrufer MUSS die hier zurueckgegebene Adresse
+// fuer die eigentliche Verbindung verwenden (statt den Hostnamen erneut aufzuloesen) -
+// sonst kann ein Angreifer, der die DNS-Zone kontrolliert, diese Validierungs-Anfrage mit
+// einer oeffentlichen IP beantworten und eine spaetere, unabhaengige Aufloesung (z.B. durch
+// `fetch` selbst) mit einer internen IP (127.0.0.1 / 169.254.169.254 / 10.x) - klassisches
+// DNS-Rebinding, ganz ohne Race-Condition.
+async function resolveValidatedAddress(rawUrl: string): Promise<PinnedAddress> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -114,11 +137,12 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
   if (hostname.startsWith("[") && hostname.endsWith("]")) {
     hostname = hostname.slice(1, -1); // IPv6-Literal-Klammern entfernen
   }
-  if (isIP(hostname) !== 0) {
+  const literalFamily = isIP(hostname);
+  if (literalFamily !== 0) {
     if (isBlockedIp(hostname)) {
       throw new SsrfError(`Interne Adresse blockiert: ${hostname}`);
     }
-    return;
+    return { address: hostname, family: literalFamily === 6 ? 6 : 4 };
   }
   let records: { address: string; family: number }[];
   try {
@@ -134,6 +158,44 @@ export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
       throw new SsrfError(`Host ${hostname} loest auf interne Adresse ${rec.address} auf`);
     }
   }
+  // Alle Records wurden als oeffentlich validiert -> deterministisch auf den ersten pinnen.
+  // Das ist genau die Adresse, die spaeter fuer die Verbindung erzwungen wird - ein zweiter,
+  // unabhaengiger DNS-Lookup durch `fetch` findet nicht mehr statt.
+  const chosen = records[0];
+  return { address: chosen.address, family: chosen.family === 6 ? 6 : 4 };
+}
+
+export async function assertPublicHttpUrl(rawUrl: string): Promise<void> {
+  await resolveValidatedAddress(rawUrl);
+}
+
+// Baut eine `net`/`dns`-kompatible Lookup-Funktion, die JEDE Anfrage (unabhaengig vom
+// uebergebenen Hostnamen) mit der einen, vorab validierten Adresse beantwortet. Exportiert
+// fuer direkte Unit-Tests (siehe safeFetch.test.ts) unabhaengig vom undici-Dispatcher.
+export function buildPinnedLookup(pinned: PinnedAddress) {
+  return (
+    _hostname: string,
+    _options: unknown,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      addresses: Array<{ address: string; family: number }>
+    ) => void
+  ): void => {
+    callback(null, [{ address: pinned.address, family: pinned.family }]);
+  };
+}
+
+// Erstellt einen einmaligen (nicht globalen) undici-Agent, dessen Socket-Verbindung fest auf
+// `pinned` gepinnt ist. Hostname/Host-Header und TLS-SNI bleiben unveraendert (nur der
+// `connect.lookup` wird ueberschrieben) - HTTPS-Zertifikatspruefung laeuft also weiterhin
+// gegen den echten Hostnamen, nur der tatsaechliche Socket geht garantiert an `pinned`.
+// Exportiert fuer direkte Integrations-Tests (siehe safeFetch.test.ts).
+export function buildPinnedDispatcher(pinned: PinnedAddress): Agent {
+  return new Agent({
+    connect: {
+      lookup: buildPinnedLookup(pinned),
+    },
+  });
 }
 
 export async function fetchWithTimeout(
@@ -158,12 +220,30 @@ export async function safeFetch(
   let currentUrl = url;
   let redirects = 0;
   while (true) {
-    await assertPublicHttpUrl(currentUrl);
-    const res = await fetchWithTimeout(currentUrl, { ...rest, redirect: "manual" }, timeoutMs);
+    // Pin EVERY hop: resolve+validate+pin fresh for the initial URL and for every redirect
+    // Location, so an attacker cannot rebind DNS between validation and connection on any hop.
+    const pinned = await resolveValidatedAddress(currentUrl);
+    const dispatcher = buildPinnedDispatcher(pinned);
+    // Widened locally (RequestInit doesn't declare `dispatcher`, undici's fetch honors it at
+    // runtime regardless). Keeping `fetchWithTimeout`'s own signature untouched -
+    // `dispatcher` just rides along inside the `opts` object it forwards to `fetch`.
+    const initWithDispatcher: RequestInit & { dispatcher?: Agent } = {
+      ...rest,
+      redirect: "manual",
+      dispatcher,
+    };
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(currentUrl, initWithDispatcher, timeoutMs);
+    } catch (err) {
+      await dispatcher.close().catch(() => {});
+      throw err;
+    }
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");
       if (!location) return res;
       if (redirects >= maxRedirects) {
+        await dispatcher.close().catch(() => {});
         throw new SsrfError(`Zu viele Redirects (>${maxRedirects})`);
       }
       redirects += 1;
@@ -172,9 +252,15 @@ export async function safeFetch(
         await res.body?.cancel();
       } catch {
         // Body-Cancel-Fehler ignorieren
+      } finally {
+        await dispatcher.close().catch(() => {});
       }
       continue;
     }
+    // Final response: do NOT close the dispatcher here - the caller (e.g. contentFetcher's
+    // streaming body-cap reader) may still be reading `res.body`. This Agent is a one-off,
+    // per-hop instance (not the global dispatcher), so it holds at most one idle connection;
+    // undici closes it on its own once idle past `keepAliveTimeout` (default 4s).
     return res;
   }
 }

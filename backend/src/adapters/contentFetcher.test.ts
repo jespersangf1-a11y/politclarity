@@ -11,7 +11,7 @@ test('fetchContent lehnt eine interne Ziel-URL mit klarer Meldung ab', async () 
 
   await assert.rejects(
     () => fetchContent('http://169.254.169.254/latest/meta-data/', blockingFetcher),
-    /nicht erlaubte Ziel-URL/,
+    (err) => err instanceof SsrfError && /nicht erlaubte Ziel-URL/.test(err.message),
   );
 });
 

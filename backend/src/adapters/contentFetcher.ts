@@ -102,7 +102,7 @@ export async function fetchContent(
     });
   } catch (e) {
     if (e instanceof SsrfError) {
-      throw new Error('nicht erlaubte Ziel-URL');
+      throw new SsrfError('nicht erlaubte Ziel-URL');
     }
     throw e;
   }

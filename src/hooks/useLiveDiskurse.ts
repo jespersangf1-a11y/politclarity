@@ -1,37 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDiskurse, fetchDiskurs, BackendDiskurs } from '@/data/dataService';
+import { createModuleCache } from './moduleCache';
 
 interface ListState {
   diskurse: BackendDiskurs[];
   loading: boolean;
   error: string | null;
+  refresh: () => Promise<void>;
 }
 
-let listCache: BackendDiskurs[] | null = null;
-let listAt = 0;
+const diskurseListCache = createModuleCache<BackendDiskurs[]>();
 const TTL = 10 * 60_000;
 
 export function useLiveDiskurse(): ListState {
-  const [list, setList] = useState<BackendDiskurs[]>(listCache || []);
-  const [loading, setLoading] = useState(listCache === null);
+  const [list, setList] = useState<BackendDiskurs[]>(diskurseListCache.read() || []);
+  const [loading, setLoading] = useState(diskurseListCache.read() === null);
   const [error, setError] = useState<string | null>(null);
 
+  // Mounted-Flag über die gesamte Hook-Lebensdauer, damit sowohl der initiale
+  // Load-Effekt als auch spätere refresh()-Aufrufe kein setState nach Unmount
+  // auslösen.
+  const mountedRef = useRef(true);
   useEffect(() => {
-    if (listCache && Date.now() - listAt < TTL) return;
-    let active = true;
-    setLoading(true);
-    fetchDiskurse()
-      .then((r) => {
-        listCache = r; listAt = Date.now();
-        if (!active) return;
-        setList(r); setError(null);
-      })
-      .catch((e) => { if (active) setError(e?.message || 'Fehler beim Laden'); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
   }, []);
 
-  return { diskurse: list, loading, error };
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const r = await fetchDiskurse();
+      diskurseListCache.write(r);
+      if (!mountedRef.current) return;
+      setList(r);
+      setError(null);
+    } catch (e: any) {
+      if (mountedRef.current) setError(e?.message || 'Fehler beim Laden');
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    diskurseListCache.clear();
+    await load();
+  }, [load]);
+
+  useEffect(() => {
+    if (diskurseListCache.isFresh(TTL)) return;
+    load();
+  }, [load]);
+
+  return { diskurse: list, loading, error, refresh };
 }
 
 interface DetailState {
@@ -48,8 +68,8 @@ export function useLiveDiskurs(id: string | undefined): DetailState {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    // Optimistic: aus Liste-Cache vorbelegen
-    const fromCache = listCache?.find((d) => d.id === id);
+    // Optimistic: aus dem gemeinsamen Liste-Cache vorbelegen
+    const fromCache = diskurseListCache.read()?.find((d) => d.id === id);
     if (fromCache) setDiskurs(fromCache);
 
     setLoading(true);

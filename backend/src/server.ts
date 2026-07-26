@@ -7,6 +7,7 @@ import { refreshAll } from './jobs/refreshAll';
 import { analyzeMedia } from './services/mediaAnalysis';
 import { isAnthropicAvailable } from './adapters/anthropic';
 import { buildPoliticianProfile } from './services/politicianProfile';
+import { readCachedPolitician, storePoliticianProfile } from './store/politicianCache';
 import { buildActors } from './services/actorsAggregation';
 import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
 
@@ -110,19 +111,18 @@ export function createApp(): express.Express {
   });
 
   app.get('/api/v1/politicians/:id', async (req, res) => {
-    // 1) Cache prüfen (kommt aus dem regulären Refresh-Job)
-    const entry = cache.get<Record<string, any>>('politicians');
-    const cached = entry?.data?.[req.params.id];
-    if (cached) return res.json({ data: cached, updatedAt: entry?.updatedAt });
+    const id = req.params.id;
+    // 1) Cache pruefen — angereicherte Profile UND Bulk-Liste aus dem Refresh-Job
+    const hit = readCachedPolitician(id);
+    if (hit) return res.json({ data: hit.data, updatedAt: hit.updatedAt });
 
     // 2) Dynamisch aus abgeordnetenwatch + LLM bauen (Point B)
     try {
-      const profile = await buildPoliticianProfile(req.params.id);
-      if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden', id: req.params.id });
-      // In Cache stecken, damit Folge-Requests schnell sind
-      const map = entry?.data || {};
-      map[profile.id] = profile;
-      cache.set('politicians', map);
+      const profile = await buildPoliticianProfile(id);
+      if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden', id });
+      // Unter eigenem Key ablegen; die Map wird IN storePoliticianProfile frisch
+      // gelesen -> refreshAll ueberschreibt es nie, kein Lost-Update mit dem Cron.
+      storePoliticianProfile(profile);
       res.json({ data: profile, updatedAt: new Date().toISOString() });
     } catch (e: any) {
       console.warn('[politicians/:id] dynamic profile failed:', e.message);

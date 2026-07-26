@@ -125,26 +125,23 @@ async function fetchFromBackend<T>(path: string, opts: FetchOptions = {}): Promi
   return res.json() as Promise<T>;
 }
 
-// IDs aus dem statischen Datensatz (z.B. 'buergergeld') sind im Backend nicht
-// vorhanden — das Backend kennt nur 'dip-*' und 'bverfg-*'. Wenn die ID kein
-// Backend-Präfix hat, sparen wir uns den Roundtrip.
-function isBackendId(id: string): boolean {
-  return id.startsWith('dip-') || id.startsWith('bverfg-');
-}
 
 export async function fetchTopic(id: string, opts: FetchOptions = {}): Promise<Topic | null> {
-  if (IS_LIVE_BACKEND && isBackendId(id)) {
+  // Live-Modus: IMMER das Backend fragen — auch für rss-*, dip-*, bverfg-*.
+  // Kein Präfix-Gate mehr. Ein 404 bedeutet "Topic existiert (noch) nicht" und
+  // ist ein legitimer Not-Found — null zurückgeben, ohne Warnung.
+  if (IS_LIVE_BACKEND) {
     try {
       const resp = await fetchFromBackend<{ data: Topic }>(`/api/v1/topics/${encodeURIComponent(id)}`, opts);
       return resp.data;
     } catch (e: any) {
-      // 404 ist erwartbar (Backend kennt das Topic nicht (mehr)) — kein Log
       if (!(e instanceof BackendHttpError) || e.status !== 404) {
-        console.warn('[live] fetchTopic fallback:', e.message);
+        console.warn('[live] fetchTopic failed:', e.message);
       }
+      return null;
     }
   }
-  await delay(180, 520, opts.signal);
+  // Demo-Modus (!IS_LIVE_BACKEND): jetzt leere statische Topics, kein Live-Fallback.
   const t = localTopics[id];
   if (!t) return null;
   return ageTopic(t);

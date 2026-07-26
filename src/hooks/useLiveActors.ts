@@ -20,16 +20,19 @@ export function useLiveActors(): State {
   useEffect(() => {
     const fresh = cache && Date.now() - cacheAt < TTL_MS;
     if (fresh) return;
+    let active = true;
     setLoading(true);
     fetchActors()
       .then((list) => {
         cache = list;
         cacheAt = Date.now();
+        if (!active) return;
         setActors(list);
         setError(null);
       })
-      .catch((e) => setError(e?.message || 'Akteure konnten nicht geladen werden'))
-      .finally(() => setLoading(false));
+      .catch((e) => { if (active) setError(e?.message || 'Akteure konnten nicht geladen werden'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   return { actors, loading, error };

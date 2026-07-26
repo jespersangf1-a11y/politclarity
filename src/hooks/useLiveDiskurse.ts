@@ -18,14 +18,17 @@ export function useLiveDiskurse(): ListState {
 
   useEffect(() => {
     if (listCache && Date.now() - listAt < TTL) return;
+    let active = true;
     setLoading(true);
     fetchDiskurse()
       .then((r) => {
         listCache = r; listAt = Date.now();
+        if (!active) return;
         setList(r); setError(null);
       })
-      .catch((e) => setError(e?.message || 'Fehler beim Laden'))
-      .finally(() => setLoading(false));
+      .catch((e) => { if (active) setError(e?.message || 'Fehler beim Laden'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, []);
 
   return { diskurse: list, loading, error };
@@ -44,15 +47,21 @@ export function useLiveDiskurs(id: string | undefined): DetailState {
 
   useEffect(() => {
     if (!id) return;
+    let active = true;
     // Optimistic: aus Liste-Cache vorbelegen
     const fromCache = listCache?.find((d) => d.id === id);
     if (fromCache) setDiskurs(fromCache);
 
     setLoading(true);
     fetchDiskurs(id)
-      .then((r) => { if (r) { setDiskurs(r); setError(null); } else if (!fromCache) { setError('Diskurs nicht gefunden'); } })
-      .catch((e) => setError(e?.message || 'Fehler beim Laden'))
-      .finally(() => setLoading(false));
+      .then((r) => {
+        if (!active) return;
+        if (r) { setDiskurs(r); setError(null); }
+        else if (!fromCache) { setError('Diskurs nicht gefunden'); }
+      })
+      .catch((e) => { if (active) setError(e?.message || 'Fehler beim Laden'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [id]);
 
   return { diskurs, loading, error };

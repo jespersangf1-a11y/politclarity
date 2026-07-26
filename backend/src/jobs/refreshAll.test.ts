@@ -34,3 +34,33 @@ test('Guard: Totalausfall laesst die vorherigen Topics unberuehrt', async () => 
 
   assert.deepEqual(cache.get('topics')?.data, { 'dip-1': { id: 'dip-1', title: 'Alt' } });
 });
+
+test('makeSingleFlight shares one execution for concurrent callers', async () => {
+  const { makeSingleFlight } = await import('./refreshAll');
+  let count = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const wrapped = makeSingleFlight(async () => {
+    count++;
+    await gate;
+    return count;
+  });
+
+  const p1 = wrapped();
+  const p2 = wrapped();
+  release();
+  const [a, b] = await Promise.all([p1, p2]);
+
+  assert.strictEqual(count, 1);
+  assert.strictEqual(a, 1);
+  assert.strictEqual(b, 1);
+});
+
+test('makeSingleFlight resets after settle so a later call re-runs', async () => {
+  const { makeSingleFlight } = await import('./refreshAll');
+  let count = 0;
+  const wrapped = makeSingleFlight(async () => { count++; return count; });
+  await wrapped();
+  await wrapped();
+  assert.strictEqual(count, 2);
+});

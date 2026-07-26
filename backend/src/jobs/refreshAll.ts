@@ -11,7 +11,25 @@ export function shouldCommitTopics(topicsLength: number, errorsLength: number): 
   return topicsLength > 0 || errorsLength === 0;
 }
 
-export async function refreshAll(): Promise<{ topics: number; politicians: number; errors: string[] }> {
+export interface RefreshResult {
+  topics: number;
+  politicians: number;
+  errors: string[];
+}
+
+// Single-Flight: gleichzeitige Aufrufer teilen sich EINE laufende Ausführung.
+// Nach dem Settle wird die Sperre gelöst, sodass ein späterer Aufruf neu läuft.
+export function makeSingleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
+  let inFlight: Promise<T> | null = null;
+  return () => {
+    if (!inFlight) {
+      inFlight = fn().finally(() => { inFlight = null; });
+    }
+    return inFlight;
+  };
+}
+
+async function runRefreshAll(): Promise<RefreshResult> {
   const errors: string[] = [];
   const topics: BackendTopic[] = [];
 
@@ -64,6 +82,8 @@ export async function refreshAll(): Promise<{ topics: number; politicians: numbe
   cache.set('lastRefresh', { at: new Date().toISOString(), errors });
   return { topics: topics.length, politicians: politicianCount, errors };
 }
+
+export const refreshAll: () => Promise<RefreshResult> = makeSingleFlight(runRefreshAll);
 
 if (require.main === module) {
   refreshAll().then((r) => {

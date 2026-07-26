@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, RefreshControl } from 'react-native';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -35,6 +35,7 @@ import { FocusBadge } from '@/components/FocusBadge';
 import { useFocusStore, matchesFocus } from '@/store/focusStore';
 import { IS_LIVE_BACKEND } from '@/utils/env';
 import { useLiveActors, groupActors } from '@/hooks/useLiveActors';
+import { BackendActor } from '@/data/dataService';
 import { buildLiveRows } from '@/data/overviewRows';
 
 type Mode = 'themen' | 'akteure';
@@ -44,11 +45,25 @@ export default function OverviewScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const live = useLiveAll();
+  const { actors: liveActors, loading: actorsLoading, error: actorsError, refresh: refreshActors } = useLiveActors();
   const [mode, setMode] = useState<Mode>('themen');
   const [jurisFilter, setJurisFilter] = useState<JurisFilter>('alle');
   const [refreshing, setRefreshing] = useState(false);
   const [focusSheetOpen, setFocusSheetOpen] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+
+  // Aktuellen Modus in einem Ref spiegeln, damit der AppState-Listener nicht an
+  // eine veraltete Closure gebunden ist.
+  const modeRef = useRef<Mode>(mode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+
+  // App-Resume: im Akteure-Modus die Live-Actors neu laden (Topics übernimmt useLiveAll).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && modeRef.current === 'akteure') refreshActors();
+    });
+    return () => sub.remove();
+  }, [refreshActors]);
 
   const today = useMemo(() => {
     const d = new Date();
@@ -98,12 +113,14 @@ export default function OverviewScreen() {
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     haptics.light();
-    live.refresh().finally(() => {
+    const tasks: Promise<unknown>[] = [live.refresh()];
+    if (mode === 'akteure') tasks.push(refreshActors());
+    Promise.all(tasks).finally(() => {
       setRefreshing(false);
       setRefreshedAt(new Date());
       haptics.success();
     });
-  }, [live]);
+  }, [live, mode, refreshActors]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
@@ -187,7 +204,7 @@ export default function OverviewScreen() {
             <ThemenView router={router} jurisFilter={jurisFilter} />
           </>
         ) : (
-          <AkteureView router={router} />
+          <AkteureView router={router} liveActors={liveActors} loading={actorsLoading} error={actorsError} />
         )}
       </ScrollView>
       <FocusSheet visible={focusSheetOpen} onClose={() => setFocusSheetOpen(false)} />
@@ -414,9 +431,8 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
 }
 
 // Akteure-Übersicht mit Live-Daten aus dem Backend (Parteien, Ministerien, Institutionen)
-function AkteureView({ router }: { router: ReturnType<typeof useRouter> }) {
+function AkteureView({ router, liveActors, loading, error }: { router: ReturnType<typeof useRouter>; liveActors: BackendActor[]; loading: boolean; error: string | null }) {
   const { colors } = useTheme();
-  const { actors: liveActors, loading, error } = useLiveActors();
   const grouped = useMemo(() => groupActors(liveActors), [liveActors]);
   const handleActor = (id: string) => router.push(`/actor/${id}`);
 

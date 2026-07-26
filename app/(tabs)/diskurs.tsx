@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -8,6 +8,7 @@ import { diskurse } from '@/data/diskurs';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { SAMPLE_MEDIA_ANALYSES } from '@/data/mediaAnalyses';
 import { useLiveDiskurse } from '@/hooks/useLiveDiskurse';
+import { haptics } from '@/utils/haptics';
 
 const HOTNESS_LABEL: Record<'mittel' | 'hoch' | 'sehr-hoch', string> = {
   mittel: 'mittel im Diskurs',
@@ -20,11 +21,35 @@ export default function DiskursTab() {
   const router = useRouter();
   const list = Object.values(diskurse);
   const recentAnalyses = Object.values(SAMPLE_MEDIA_ANALYSES).slice(0, 3);
-  const { diskurse: liveList, loading: liveLoading, error: liveError } = useLiveDiskurse();
+  const { diskurse: liveList, loading: liveLoading, error: liveError, refresh: refreshDiskurse } = useLiveDiskurse();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    haptics.light();
+    refreshDiskurse().finally(() => {
+      setRefreshing(false);
+      haptics.success();
+    });
+  }, [refreshDiskurse]);
+
+  // App-Resume: Live-Diskurse neu laden.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshDiskurse();
+    });
+    return () => sub.remove();
+  }, [refreshDiskurse]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textTertiary} title="Aktualisiere…" titleColor={colors.textTertiary} />
+        }
+      >
         <View style={styles.header}>
           <Text style={[styles.brand, { color: colors.textTertiary }]}>POLITCLARITY</Text>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Im Diskurs</Text>

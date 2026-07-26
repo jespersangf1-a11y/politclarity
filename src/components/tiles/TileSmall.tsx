@@ -5,12 +5,13 @@ import { useTheme } from '@/theme/useTheme';
 import { TileBase } from './TileBase';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
 export function TileSmall({ topic, onPress, style }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   const firstSentence = topic.statusSentence.split('.')[0] + '.';
   return (

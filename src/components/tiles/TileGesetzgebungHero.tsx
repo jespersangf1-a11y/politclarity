@@ -6,11 +6,12 @@ import { TileBase } from './TileBase';
 import { Stepper } from '@/components/viz/Stepper';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
 }
 
 export function TileGesetzgebungHero({ topic, onPress }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   const step = topic.legislativeStep || { current: 1, total: 5, currentLabel: '—' };
   return (

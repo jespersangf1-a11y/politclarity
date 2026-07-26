@@ -7,11 +7,12 @@ import { Avatar } from '@/components/Avatar';
 import { MiniStepper } from '@/components/viz/MiniStepper';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
 }
 
 export function TilePerson({ topic, onPress }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   const person = topic.person || { initials: '??', tint: 'av-info' as const, role: '—' };
   const step = topic.personalienStep || { current: 1, total: 3, currentLabel: '—' };

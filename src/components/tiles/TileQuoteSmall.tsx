@@ -5,12 +5,13 @@ import { useTheme } from '@/theme/useTheme';
 import { TileBase } from './TileBase';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
 export function TileQuoteSmall({ topic, onPress, style }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   return (
     <TileBase onPress={onPress} style={style} accessibilityLabel={`${topic.title}: ${topic.quote || ''}`}>

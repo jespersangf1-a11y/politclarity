@@ -6,12 +6,13 @@ import { TileBase } from './TileBase';
 import { FristBar } from '@/components/viz/FristBar';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   fristCfg: { pct: number; l: string; r: string; muted: boolean };
   onPress: () => void;
 }
 
 export function TileUrteil({ topic, fristCfg, onPress }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   const status = topic.statusSentence.split(';')[0] + '.';
   return (

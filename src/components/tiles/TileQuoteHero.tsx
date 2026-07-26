@@ -6,7 +6,7 @@ import { TileBase } from './TileBase';
 import { Avatar } from '@/components/Avatar';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
 }
 
@@ -22,6 +22,7 @@ function speakerInitials(speaker?: string) {
 }
 
 export function TileQuoteHero({ topic, onPress }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   return (
     <TileBase big onPress={onPress} accessibilityLabel={`Zitat von ${topic.speaker}: ${topic.quote}`}>

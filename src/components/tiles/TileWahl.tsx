@@ -6,11 +6,12 @@ import { TileBase } from './TileBase';
 import { CalendarPill } from '@/components/viz/CalendarPill';
 
 interface Props {
-  topic: Topic;
+  topic?: Topic;
   onPress: () => void;
 }
 
 export function TileWahl({ topic, onPress }: Props) {
+  if (!topic) return null;
   const { colors } = useTheme();
   const cal = topic.cal || { month: '—', day: '—' };
   return (

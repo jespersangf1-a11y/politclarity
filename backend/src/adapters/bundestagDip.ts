@@ -5,6 +5,8 @@
 // Ohne Key wird die DIP-Quelle übersprungen (return [] aus fetchRecentVorgaenge),
 // analog zum Verhalten bei fehlendem ANTHROPIC_API_KEY.
 
+import { fetchWithTimeout, readTextCapped } from './safeFetch';
+
 const DIP_BASE = 'https://search.dip.bundestag.de/api/v1';
 
 /** Liest den DIP-API-Key ausschließlich aus der Umgebung. Kein Code-Fallback. */
@@ -34,18 +36,18 @@ export interface DipVorgang {
 
 async function fetchJson<T>(path: string): Promise<T> {
   const url = `${DIP_BASE}${path}${path.includes('?') ? '&' : '?'}format=json`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     headers: {
       'Authorization': `ApiKey ${getDipApiKey() ?? ''}`,
       'Accept': 'application/json',
       'User-Agent': 'politclarity-backend/0.1',
     },
-  });
+  }, 12_000);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`DIP ${path}: HTTP ${res.status}${body ? ' — ' + body.slice(0, 200) : ''}`);
   }
-  return res.json() as Promise<T>;
+  return JSON.parse(await readTextCapped(res)) as T;
 }
 
 export async function fetchRecentVorgaenge(limit = 30): Promise<DipVorgang[]> {

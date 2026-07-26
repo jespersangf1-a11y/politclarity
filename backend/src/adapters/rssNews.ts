@@ -3,6 +3,8 @@
 // Verfassungsgericht direkt) — Medien-Sekundärquellen sind hier nicht
 // vertreten.
 
+import { fetchWithTimeout, readTextCapped } from './safeFetch';
+
 export interface RssItem {
   source: string;
   sourceUrl: string;
@@ -137,18 +139,14 @@ function parseRss(xml: string, feed: Feed, limit: number): RssItem[] {
 
 async function fetchFeed(feed: Feed, perFeed = 6): Promise<RssItem[]> {
   try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 10_000);
-    const res = await fetch(feed.url, {
-      signal: ctrl.signal,
+    const res = await fetchWithTimeout(feed.url, {
       headers: { 'User-Agent': 'politclarity-backend/0.1', 'Accept': 'application/rss+xml, application/xml, application/atom+xml, text/xml, */*' },
-    });
-    clearTimeout(t);
+    }, 10_000);
     if (!res.ok) {
       console.warn(`[RSS] ${feed.source}: HTTP ${res.status}`);
       return [];
     }
-    const xml = await res.text();
+    const xml = await readTextCapped(res);
     const items = parseRss(xml, feed, perFeed);
     console.log(`[RSS] ${feed.source} [${feed.language}]: ${items.length} items`);
     return items;

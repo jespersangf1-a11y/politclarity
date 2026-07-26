@@ -1,6 +1,8 @@
 // BVerfG — wir versuchen mehrere bekannte RSS-/Atom-URLs der Pressemitteilungen.
 // Die Domain rotiert ihre Feeds gelegentlich; der erste funktionierende gewinnt.
 
+import { fetchWithTimeout, readTextCapped } from './safeFetch';
+
 const FEEDS = [
   'https://www.bundesverfassungsgericht.de/SiteGlobals/Functions/RSSFeed/DE/RSSNewsfeed/RSSNewsfeed.xml',
   'https://www.bundesverfassungsgericht.de/SharedDocs/Pressemitteilungen/DE/rss/rss.xml',
@@ -39,12 +41,12 @@ function parseFeed(xml: string, limit: number): BverfgItem[] {
 export async function fetchBverfgFeed(limit = 10): Promise<BverfgItem[]> {
   for (const url of FEEDS) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'politclarity-backend/0.1' } });
+      const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'politclarity-backend/0.1' } }, 10_000);
       if (!res.ok) {
         console.warn(`[BVerfG] ${url} HTTP ${res.status}`);
         continue;
       }
-      const xml = await res.text();
+      const xml = await readTextCapped(res);
       const items = parseFeed(xml, limit);
       if (items.length > 0) {
         console.log(`[BVerfG] loaded ${items.length} items from ${url}`);

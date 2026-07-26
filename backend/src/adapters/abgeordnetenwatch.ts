@@ -1,6 +1,8 @@
 // abgeordnetenwatch.de v2 — offene API, JSON-API-Standard
 // https://www.abgeordnetenwatch.de/api
 
+import { fetchWithTimeout, readTextCapped } from './safeFetch';
+
 const BASE = 'https://www.abgeordnetenwatch.de/api/v2';
 
 export interface AwPolitician {
@@ -13,16 +15,16 @@ export interface AwPolitician {
 }
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetchWithTimeout(`${BASE}${path}`, {
     headers: {
       'User-Agent': 'politclarity-backend/0.1',
       'Accept': 'application/json',
     },
-  });
+  }, 12_000);
   if (!res.ok) {
     throw new Error(`abgeordnetenwatch ${path}: HTTP ${res.status}`);
   }
-  return res.json() as Promise<T>;
+  return JSON.parse(await readTextCapped(res)) as T;
 }
 
 // Holt aktuelle Wahlperiode des Bundestags (parliament_id 5)

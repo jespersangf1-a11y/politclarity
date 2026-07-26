@@ -10,9 +10,10 @@ import { buildPoliticianProfile } from './services/politicianProfile';
 import { readCachedPolitician, storePoliticianProfile } from './store/politicianCache';
 import { buildActors } from './services/actorsAggregation';
 import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
+import { clampPort, clampRefreshMinutes } from './config';
 
-const PORT = Number(process.env.PORT || 3030);
-const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 15);
+const PORT = clampPort(process.env.PORT);
+const REFRESH_MINUTES = clampRefreshMinutes(process.env.REFRESH_MINUTES);
 
 // Gate für POST /api/v1/refresh: prüft das geteilte Secret im Header x-refresh-token.
 function requireRefreshToken(req: Request, res: Response, next: NextFunction) {

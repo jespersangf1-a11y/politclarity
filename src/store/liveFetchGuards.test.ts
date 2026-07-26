@@ -47,3 +47,16 @@ test('shouldSkipBulkFetch: does not skip at or after the window edge', () => {
   assert.equal(shouldSkipBulkFetch(1000, 1000 + 30_000, 30_000), false);
   assert.equal(shouldSkipBulkFetch(1000, 1000 + 45_000, 30_000), false);
 });
+
+// liveDataStore.refreshAll composes the predicate as `!force && shouldSkipBulkFetch(...)`
+// (A5 review fix: manual pull-to-refresh must bypass the coalesce, automatic
+// triggers must not). Mirror that composition here so the force-bypass
+// contract stays covered even though the composition itself lives in the
+// store action, not in this pure predicate.
+test('shouldSkipBulkFetch + force composition: force always bypasses the skip, unforced still respects the 30s window', () => {
+  const lastBulkFetchAt = 1000;
+  const now = lastBulkFetchAt + 5_000; // well inside the 30s window
+  const shouldSkip = (force: boolean) => !force && shouldSkipBulkFetch(lastBulkFetchAt, now, 30_000);
+  assert.equal(shouldSkip(false), true); // unforced within window -> still coalesced
+  assert.equal(shouldSkip(true), false); // forced (manual pull-to-refresh) -> never coalesced
+});

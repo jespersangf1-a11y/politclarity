@@ -26,7 +26,7 @@ interface State {
   apiLatencyMs: number | null;
   // actions
   hydrate: () => Promise<void>;
-  refreshAll: () => Promise<void>;
+  refreshAll: (force?: boolean) => Promise<void>;
   refreshTopic: (id: string) => Promise<void>;
   checkApi: () => Promise<void>;
 }
@@ -65,9 +65,11 @@ export const useLiveDataStore = create<State>((set, get) => ({
     set({ hydrated: true });
   },
 
-  refreshAll: async () => {
+  refreshAll: async (force = false) => {
     if (get().bulkFetchStatus === 'loading') return;
-    if (shouldSkipBulkFetch(get().lastBulkFetchAt, Date.now(), BULK_COALESCE_MS)) return;
+    // `force` (z.B. manuelles Pull-to-Refresh) umgeht die 30s-Koaleszenz —
+    // die gilt nur fuer die automatischen Trigger (Mount / Timer / Resume).
+    if (!force && shouldSkipBulkFetch(get().lastBulkFetchAt, Date.now(), BULK_COALESCE_MS)) return;
     const token = guard.next('bulk');
     set({ bulkFetchStatus: 'loading' });
     try {

@@ -1,9 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { useLiveDataStore } from '@/store/liveDataStore';
 
 // Hook für Übersichts-Screens: pull-to-refresh, App-Resume-Refresh,
 // und stille 2-Minuten-Hintergrund-Aktualisierung.
+//
+// Die automatischen Trigger (Mount / 2-Min-Timer / AppState-Resume) rufen
+// refreshAll() UNFORCED auf — sie werden von der 30s-Bulk-Koaleszenz
+// erfasst. Das an die UI zurückgegebene `refresh` (z.B. Pull-to-Refresh)
+// ruft refreshAll(true) FORCED auf und umgeht die Koaleszenz immer, damit
+// ein manueller Pull immer einen Netzwerk-Request ausloest.
 export function useLiveAll() {
   const refreshAll = useLiveDataStore((s) => s.refreshAll);
   const status = useLiveDataStore((s) => s.bulkFetchStatus);
@@ -39,10 +45,14 @@ export function useLiveAll() {
     return () => sub.remove();
   }, [refreshAll, checkApi]);
 
+  // Manuelles Refresh (Pull-to-Refresh) — immer forciert, umgeht die
+  // 30s-Koaleszenz, damit der Nutzer nie einen No-Op-Pull sieht.
+  const refresh = useCallback(() => refreshAll(true), [refreshAll]);
+
   return {
     refreshing: status === 'loading',
     lastBulkFetchAt,
     apiOnline,
-    refresh: refreshAll,
+    refresh,
   };
 }

@@ -10,7 +10,7 @@ import { buildPoliticianProfile } from './services/politicianProfile';
 import { readCachedPolitician, storePoliticianProfile } from './store/politicianCache';
 import { buildActors } from './services/actorsAggregation';
 import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
-import { clampPort, clampRefreshMinutes } from './config';
+import { clampPort, clampRefreshMinutes, clampTrustProxy } from './config';
 import { SsrfError } from './adapters/safeFetch';
 
 const PORT = clampPort(process.env.PORT);
@@ -40,14 +40,34 @@ function isZodError(err: any): boolean {
 //   sondern eine vom Client angeforderte, geblockte Ziel-URL).
 // - zod-Validierungsfehler -> 400.
 // - alles mit einem numerischen err.status/err.statusCode (u.a. express.json()-
-//   Body-Parser-Fehler: 413 entity.too.large, 400 entity.parse.failed) -> dieser Code.
+//   Body-Parser-Fehler: 413 entity.too.large, 400 entity.parse.failed) -> dieser Code,
+//   aber NUR wenn er in den gültigen 4xx/5xx-Bereich fällt (M6) — ein pathologischer Wert
+//   (z.B. 99999 oder -1) würde sonst beim späteren `res.status(status)` selbst crashen.
 // - sonst -> 500.
 function resolveErrorStatus(err: any): number {
   if (err instanceof SsrfError) return 400;
   if (isZodError(err)) return 400;
   const numeric = err?.status ?? err?.statusCode;
-  if (typeof numeric === 'number' && Number.isFinite(numeric)) return numeric;
+  if (typeof numeric === 'number' && Number.isInteger(numeric) && numeric >= 400 && numeric <= 599) {
+    return numeric;
+  }
   return 500;
+}
+
+// M1: Whitelist der App-eigenen Fehlercodes, die an den Client durchgereicht werden dürfen.
+// Alles andere (insb. Node/undici-interne Codes wie ENOTFOUND, ECONNREFUSED, UND_ERR_*) wird
+// stillschweigend weggelassen — solche Codes sind Implementierungsdetails der Upstream-Anbindung
+// und kein stabiles, für Clients gedachtes API-Vokabular.
+const KNOWN_ERROR_CODES = new Set([
+  'RATE_LIMITED',
+  'ORIGIN_FORBIDDEN',
+  'REFRESH_TOKEN_MISSING',
+  'REFRESH_UNAUTHORIZED',
+]);
+
+function resolvePublicErrorCode(err: any): string | undefined {
+  const code = err?.code;
+  return typeof code === 'string' && KNOWN_ERROR_CODES.has(code) ? code : undefined;
 }
 
 // Zentrale Fehler-Middleware (B5) — MUSS als letzte Middleware registriert werden. Fängt
@@ -62,11 +82,20 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     err?.stack || err?.message || err,
   );
   if (res.headersSent) return next(err);
-  res.status(status).json({ error: 'Interner Fehler', code: err?.code });
+  res.status(status).json({ error: 'Interner Fehler', code: resolvePublicErrorCode(err) });
 };
 
 export function createApp(): express.Express {
   const app = express();
+
+  // C2: Vertraut genau N Hops von X-Forwarded-For (Default 1, per TRUST_PROXY überschreibbar) —
+  // erforderlich, damit req.ip hinter dem Plattform-Edge-Proxy (Render/Fly) die echte Client-IP
+  // ist. MUSS vor den Rate-Limitern gesetzt werden, sonst limitiert express-rate-limit effektiv
+  // nur die eine Edge-Proxy-Adresse für alle Clients. Bewusst eine konkrete Zahl statt `true` —
+  // `true` vertraut der GESAMTEN X-Forwarded-For-Kette und lässt jeden Client seine eigene
+  // Absender-IP fälschen (express-rate-limit warnt/blockt das sogar explizit als
+  // ERR_ERL_PERMISSIVE_TRUST_PROXY).
+  app.set('trust proxy', clampTrustProxy(process.env.TRUST_PROXY));
 
   // CORS-Allowlist aus ALLOWED_ORIGINS (CSV, ohne Slash am Ende).
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
@@ -116,10 +145,21 @@ export function createApp(): express.Express {
   // Health
   app.get('/api/v1/health', (_req, res) => {
     const lr = cache.get<{ at: string; errors: string[] }>('lastRefresh');
+    // M2: `errors[]` kann bis zu 200 Zeichen rohen Upstream-Body enthalten (siehe z.B.
+    // bundestagDip.ts' fetchJson-Fehlermeldung) — das NIE unbearbeitet auf einem öffentlichen
+    // Endpoint ausgeben. Stattdessen nur Anzahl + Quellenname (der Teil vor dem ersten ":",
+    // z.B. "DIP"/"BVerfG"/"RSS"/"AW", siehe refreshAll.ts) durchreichen.
+    const errors = lr?.data?.errors || [];
     res.json({
       ok: true,
       serverTime: new Date().toISOString(),
-      lastRefresh: lr?.data || null,
+      lastRefresh: lr?.data
+        ? {
+            at: lr.data.at,
+            errorCount: errors.length,
+            errorSources: errors.map((e) => e.split(':')[0].trim()),
+          }
+        : null,
     });
   });
 

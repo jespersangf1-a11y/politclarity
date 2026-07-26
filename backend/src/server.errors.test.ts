@@ -158,3 +158,74 @@ test('real app: POST /media/analyze with a blocked URL -> generic JSON 400, no d
   assert.ok(!res.text.includes('127.0.0.1'), 'must not leak the blocked address');
   assert.ok(!res.text.includes('SsrfError'), 'must not leak the error class name');
 });
+
+// 8) M1: an unknown `.code` (e.g. a raw Node/undici error code like ENOTFOUND or a
+//    UND_ERR_* code from a failed upstream fetch) must be dropped, not passed through —
+//    it's an implementation detail of the upstream connection, not a stable client-facing code.
+test('errorHandler: unknown err.code (e.g. ENOTFOUND) is dropped from the response', async () => {
+  const mini = express();
+  mini.get('/dns-fail', (_req, _res, next) => {
+    const e: any = new Error('getaddrinfo ENOTFOUND upstream.example');
+    e.code = 'ENOTFOUND';
+    next(e);
+  });
+  mini.use(errorHandler);
+
+  const res = await request(mini).get('/dns-fail');
+
+  assert.strictEqual(res.status, 500);
+  assert.strictEqual(res.body.error, 'Interner Fehler');
+  assert.strictEqual(res.body.code, undefined, 'unknown codes must not be forwarded');
+  assert.ok(!res.text.includes('ENOTFOUND'), 'must not leak the raw Node/undici error code');
+});
+
+// 9) M1: a whitelisted app-own code (see KNOWN_ERROR_CODES in server.ts) IS passed through —
+//    proves the whitelist isn't a blanket code:undefined, only unknown codes get dropped.
+test('errorHandler: whitelisted err.code (RATE_LIMITED) is passed through', async () => {
+  const mini = express();
+  mini.get('/limited', (_req, _res, next) => {
+    const e: any = new Error('rate limited upstream detail');
+    e.code = 'RATE_LIMITED';
+    next(e);
+  });
+  mini.use(errorHandler);
+
+  const res = await request(mini).get('/limited');
+
+  assert.strictEqual(res.status, 500);
+  assert.strictEqual(res.body.code, 'RATE_LIMITED');
+});
+
+// 10) M6: a pathological numeric err.status (outside the valid 400-599 range) must be
+//     clamped to 500, not passed straight into res.status() (which can throw/misbehave for
+//     out-of-range HTTP status codes).
+test('errorHandler: out-of-range err.status is clamped to 500', async () => {
+  const mini = express();
+  mini.get('/bad-status', (_req, _res, next) => {
+    const e: any = new Error('pathological status');
+    e.status = 99999;
+    next(e);
+  });
+  mini.use(errorHandler);
+
+  const res = await request(mini).get('/bad-status');
+
+  assert.strictEqual(res.status, 500);
+  assert.strictEqual(res.body.error, 'Interner Fehler');
+});
+
+// 11) M6: a valid in-range err.statusCode (e.g. a real upstream 404) still passes through
+//     unchanged — the clamp must not break legitimate numeric status passthrough.
+test('errorHandler: in-range err.statusCode still passes through unchanged', async () => {
+  const mini = express();
+  mini.get('/not-found', (_req, _res, next) => {
+    const e: any = new Error('not found upstream');
+    e.statusCode = 404;
+    next(e);
+  });
+  mini.use(errorHandler);
+
+  const res = await request(mini).get('/not-found');
+
+  assert.strictEqual(res.status, 404);
+});

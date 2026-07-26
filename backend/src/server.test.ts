@@ -1,13 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import request from 'supertest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
 
 // Env wird von createApp() beim Aufruf gelesen (nicht beim Import), deshalb
 // genügt es, sie vor den createApp()-Aufrufen in den Tests zu setzen.
 process.env.REFRESH_TOKEN = 'test-secret';
 process.env.ALLOWED_ORIGINS = 'https://app.example.com,https://politclarity.app';
+// store/cache.ts liest CACHE_DIR beim Import (nicht erst beim Aufruf) — eigenes,
+// wegwerfbares Verzeichnis setzen, BEVOR './server' (und damit './store/cache') importiert
+// wird, sonst würde der M2-Test unten in die echte backend/data/cache.json schreiben
+// (mirrors refreshAll.test.ts / politicianCache.test.ts).
+process.env.CACHE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'politclarity-server-test-'));
 
 import { createApp } from './server';
+import { cache } from './store/cache';
 
 test('POST /api/v1/refresh ohne Token → 401', async () => {
   const app = createApp();
@@ -92,4 +101,24 @@ test('POST /api/v1/media/analyze rejects missing url and text with 400', async (
     .post('/api/v1/media/analyze')
     .send({ format: 'artikel', depth: 'standard', focuses: [] });
   assert.strictEqual(res.status, 400);
+});
+
+// M2: lastRefresh.errors[] can carry up to 200 chars of raw upstream response body (see
+// bundestagDip.ts' fetchJson error message) — /health must never echo that raw text back;
+// only a count and the source names (the part before the first ':', e.g. "DIP"/"RSS") survive.
+test('GET /api/v1/health: lastRefresh.errors are reduced to source name + count, no raw upstream body', async () => {
+  const rawUpstreamBody = 'x'.repeat(180) + ' SECRET_UPSTREAM_BODY_MARKER';
+  cache.set('lastRefresh', {
+    at: new Date().toISOString(),
+    errors: [`DIP: HTTP 500 — ${rawUpstreamBody}`, `RSS: HTTP 503`],
+  });
+
+  const app = createApp();
+  const res = await request(app).get('/api/v1/health');
+
+  assert.strictEqual(res.status, 200);
+  assert.ok(!res.text.includes('SECRET_UPSTREAM_BODY_MARKER'), 'must not leak the raw upstream body');
+  assert.ok(!res.text.includes('x'.repeat(180)), 'must not leak the raw upstream body');
+  assert.strictEqual(res.body.lastRefresh.errorCount, 2);
+  assert.deepStrictEqual(res.body.lastRefresh.errorSources, ['DIP', 'RSS']);
 });

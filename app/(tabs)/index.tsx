@@ -35,6 +35,7 @@ import { FocusBadge } from '@/components/FocusBadge';
 import { useFocusStore, topicMatchesThema, topicMatchesQuelle } from '@/store/focusStore';
 import { IS_LIVE_BACKEND } from '@/utils/env';
 import { useLiveActors, groupActors } from '@/hooks/useLiveActors';
+import { buildLiveRows } from '@/data/overviewRows';
 
 type Mode = 'themen' | 'akteure';
 type JurisFilter = 'alle' | 'bund' | 'land' | 'eu' | 'international';
@@ -193,75 +194,81 @@ export default function OverviewScreen() {
 
 function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRouter>; jurisFilter: JurisFilter }) {
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
-  const hasLiveData = IS_LIVE_BACKEND && Object.keys(liveTopicsMap).length > 0;
+  const bulkFetchStatus = useLiveDataStore((s) => s.bulkFetchStatus);
+  const topicCount = Object.keys(liveTopicsMap).length;
 
-  // Wenn Live-Daten da sind: die alten Tile-Layouts dynamisch mit aktuellen
-  // Topics passender Kategorie befüllen, statt der hardcoded rows.ts-IDs.
-  const liveRows: typeof rows = useMemo(() => {
-    if (!hasLiveData) return rows;
-    const allLive = Object.values(liveTopicsMap) as Topic[];
-    const pickByType = (type: Topic['type'], n: number, exclude: Set<string>): string[] => {
-      const matching = allLive
-        .filter((t) => t.type === type && !exclude.has(t.id))
-        .filter((t) => jurisFilter === 'alle' || t.jurisdiction === jurisFilter)
-        .sort((a, b) => {
-          const da = a.lastCheckedISO ? new Date(a.lastCheckedISO).getTime() : 0;
-          const db = b.lastCheckedISO ? new Date(b.lastCheckedISO).getTime() : 0;
-          return db - da;
-        })
-        .slice(0, n)
-        .map((t) => t.id);
-      matching.forEach((id) => exclude.add(id));
-      return matching;
-    };
+  const liveRows = useMemo(
+    () =>
+      IS_LIVE_BACKEND && topicCount > 0
+        ? buildLiveRows(rows, Object.values(liveTopicsMap) as Topic[], jurisFilter)
+        : [],
+    [liveTopicsMap, jurisFilter]
+  );
 
-    const used = new Set<string>();
-    return rows.map((row) => {
-      const type = row.id as Topic['type'];
-      const heroNeeded = row.hero ? 1 : 0;
-      const stackNeeded = row.stack?.length || 0;
-      const itemsNeeded = row.items?.length || 0;
-      const total = heroNeeded + stackNeeded + itemsNeeded;
-      const picks = pickByType(type, total, used);
-      if (picks.length === 0) return row; // kein passendes Live-Topic → statisch bleiben
+  // Demo-Modus / kein Backend konfiguriert: NIE das leere rows-Template rendern.
+  if (!IS_LIVE_BACKEND) {
+    return (
+      <EmptyState
+        illustration="offline"
+        title="Kein Backend verbunden"
+        body="Diese Vorschau läuft ohne Live-Backend. Setze EXPO_PUBLIC_API_BASE_URL und starte neu, um aktuelle Themen zu laden."
+      />
+    );
+  }
 
-      const next = { ...row };
-      let i = 0;
-      if (heroNeeded) { next.hero = picks[i] || row.hero; i++; }
-      if (stackNeeded) {
-        next.stack = row.stack!.map((s, idx) => picks[i + idx] || s);
-        i += stackNeeded;
-      }
-      if (itemsNeeded) {
-        next.items = row.items!.map((s, idx) => picks[i + idx] || s);
-      }
-      return next;
-    });
-  }, [hasLiveData, liveTopicsMap, jurisFilter]);
+  // Erster Ladevorgang, noch keine (auch keine gecachten) Topics: Skeletons.
+  if (topicCount === 0 && bulkFetchStatus === 'loading') {
+    return <ThemenSkeletons />;
+  }
 
-  const getTopic = (id: string) => liveTopicsMap[id] || topics[id];
+  // Live verbunden, aber das Backend liefert aktuell keine Themen.
+  if (topicCount === 0) {
+    return (
+      <EmptyState
+        illustration="silence"
+        title="Hier ist gerade Ruhe"
+        body="Das Backend liefert aktuell keine Themen. Sobald sich etwas tut, erscheint es hier."
+      />
+    );
+  }
+
+  // Live-Daten vorhanden: Layout-Slots dynamisch füllen, leere Rows entfallen.
+  if (liveRows.length === 0) return <FilterEmptyState filter={jurisFilter} />;
+
   const handleTopic = (id: string) => router.push(`/topic/${id}`);
-  const matchesFilter = (id: string) => {
-    if (jurisFilter === 'alle') return true;
-    return getTopic(id)?.jurisdiction === jurisFilter;
-  };
-  const filteredRows = liveRows
-    .map((row) => {
-      const heroOk = row.hero ? matchesFilter(row.hero) : false;
-      const stackOk = row.stack ? row.stack.some(matchesFilter) : false;
-      const itemsOk = row.items ? row.items.some(matchesFilter) : false;
-      return { row, hasMatch: heroOk || stackOk || itemsOk };
-    })
-    .filter((x) => x.hasMatch)
-    .map((x) => x.row);
-
-  if (filteredRows.length === 0) return <FilterEmptyState filter={jurisFilter} />;
-
   return (
     <>
-      {filteredRows.map((row) => (
+      {liveRows.map((row) => (
         <RenderRow key={row.id} row={row} onTopic={handleTopic} jurisFilter={jurisFilter} />
       ))}
+    </>
+  );
+}
+
+function ThemenSkeletons() {
+  return (
+    <>
+      <View style={styles.rowSection}>
+        <View style={styles.rowFeat}>
+          <View style={{ flex: 1.6 }}>
+            <TileSkeleton tall />
+          </View>
+          <View style={{ flex: 1, gap: 10 }}>
+            <TileSkeleton />
+            <TileSkeleton />
+          </View>
+        </View>
+      </View>
+      <View style={styles.rowSection}>
+        <View style={styles.rowGrid}>
+          <View style={{ flex: 1 }}>
+            <TileSkeleton />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TileSkeleton />
+          </View>
+        </View>
+      </View>
     </>
   );
 }
@@ -286,7 +293,7 @@ function FilterEmptyState({ filter }: { filter: JurisFilter }) {
 function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: string) => void; jurisFilter: JurisFilter }) {
   const router = useRouter();
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
-  const getTopic = (id: string) => liveTopicsMap[id] || topics[id];
+  const getTopic = (id: string): Topic | undefined => liveTopicsMap[id] || topics[id];
   const matchesFilter = (id: string) => {
     if (jurisFilter === 'alle') return true;
     return getTopic(id)?.jurisdiction === jurisFilter;
@@ -300,44 +307,50 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
     return ids.filter(matchesFilter).filter((id) => getTopic(id)?.activity === 'active').length;
   })();
   const renderRowContent = () => {
-    if (row.layout === 'feat' && row.hero && row.stack) {
-      const hero = getTopic(row.hero); const stack0 = getTopic(row.stack[0]); const stack1 = getTopic(row.stack[1]);
+    if (row.layout === 'feat' && row.hero) {
+      const heroId = row.hero;
+      const stack = row.stack || [];
       return (
         <View style={styles.rowFeat}>
           <View style={{ flex: 1.6 }}>
-            <TileGesetzgebungHero topic={hero} onPress={() => onTopic(hero.id)} />
+            <TileGesetzgebungHero topic={getTopic(heroId)} onPress={() => onTopic(heroId)} />
           </View>
           <View style={{ flex: 1, gap: 10 }}>
-            <TileSmall topic={stack0} onPress={() => onTopic(stack0.id)} style={styles.stackTile} />
-            <TileSmall topic={stack1} onPress={() => onTopic(stack1.id)} style={styles.stackTile} />
+            {stack.map((id) => (
+              <TileSmall key={id} topic={getTopic(id)} onPress={() => onTopic(id)} style={styles.stackTile} />
+            ))}
           </View>
         </View>
       );
     }
-    if (row.layout === 'feat-quote' && row.hero && row.stack) {
-      const hero = getTopic(row.hero); const stack0 = getTopic(row.stack[0]); const stack1 = getTopic(row.stack[1]);
+    if (row.layout === 'feat-quote' && row.hero) {
+      const heroId = row.hero;
+      const stack = row.stack || [];
       return (
         <View style={styles.rowFeat}>
           <View style={{ flex: 1.6 }}>
-            <TileQuoteHero topic={hero} onPress={() => onTopic(hero.id)} />
+            <TileQuoteHero topic={getTopic(heroId)} onPress={() => onTopic(heroId)} />
           </View>
           <View style={{ flex: 1, gap: 10 }}>
-            <TileQuoteSmall topic={stack0} onPress={() => onTopic(stack0.id)} style={styles.stackTile} />
-            <TileQuoteSmall topic={stack1} onPress={() => onTopic(stack1.id)} style={styles.stackTile} />
+            {stack.map((id) => (
+              <TileQuoteSmall key={id} topic={getTopic(id)} onPress={() => onTopic(id)} style={styles.stackTile} />
+            ))}
           </View>
         </View>
       );
     }
-    if (row.layout === 'feat-intl' && row.hero && row.stack) {
-      const hero = getTopic(row.hero); const stack0 = getTopic(row.stack[0]); const stack1 = getTopic(row.stack[1]);
+    if (row.layout === 'feat-intl' && row.hero) {
+      const heroId = row.hero;
+      const stack = row.stack || [];
       return (
         <View style={styles.rowFeat}>
           <View style={{ flex: 1.6 }}>
-            <TileInternationalHero topic={hero} onPress={() => onTopic(hero.id)} />
+            <TileInternationalHero topic={getTopic(heroId)} onPress={() => onTopic(heroId)} />
           </View>
           <View style={{ flex: 1, gap: 10 }}>
-            <TileSmall topic={stack0} onPress={() => onTopic(stack0.id)} style={styles.stackTile} />
-            <TileSmall topic={stack1} onPress={() => onTopic(stack1.id)} style={styles.stackTile} />
+            {stack.map((id) => (
+              <TileSmall key={id} topic={getTopic(id)} onPress={() => onTopic(id)} style={styles.stackTile} />
+            ))}
           </View>
         </View>
       );
@@ -347,7 +360,7 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
         <View style={styles.rowGrid}>
           {row.items.map((id) => (
             <View key={id} style={{ flex: 1, minWidth: 0 }}>
-              <TileUrteil topic={getTopic(id)!} fristCfg={row.fristMap?.[id] || { pct: 0, l: '', r: '', muted: true }} onPress={() => onTopic(id)} />
+              <TileUrteil topic={getTopic(id)} fristCfg={row.fristMap?.[id] || { pct: 0, l: '', r: '', muted: true }} onPress={() => onTopic(id)} />
             </View>
           ))}
         </View>
@@ -358,7 +371,7 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
         <View style={styles.rowGrid}>
           {row.items.map((id) => (
             <View key={id} style={{ flex: 1, minWidth: 0 }}>
-              <TilePerson topic={getTopic(id)!} onPress={() => onTopic(id)} />
+              <TilePerson topic={getTopic(id)} onPress={() => onTopic(id)} />
             </View>
           ))}
         </View>
@@ -369,7 +382,7 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
         <View style={styles.quadGrid}>
           {row.items.map((id) => (
             <View key={id} style={styles.quadCell}>
-              <TileWahl topic={getTopic(id)!} onPress={() => onTopic(id)} />
+              <TileWahl topic={getTopic(id)} onPress={() => onTopic(id)} />
             </View>
           ))}
         </View>

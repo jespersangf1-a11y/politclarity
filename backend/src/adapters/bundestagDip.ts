@@ -5,7 +5,7 @@
 // Ohne Key wird die DIP-Quelle übersprungen (return [] aus fetchRecentVorgaenge),
 // analog zum Verhalten bei fehlendem ANTHROPIC_API_KEY.
 
-import { fetchWithTimeout, readTextCapped } from './safeFetch';
+import { safeFetch, readTextCapped } from './safeFetch';
 
 const DIP_BASE = 'https://search.dip.bundestag.de/api/v1';
 
@@ -36,13 +36,16 @@ export interface DipVorgang {
 
 async function fetchJson<T>(path: string): Promise<T> {
   const url = `${DIP_BASE}${path}${path.includes('?') ? '&' : '?'}format=json`;
-  const res = await fetchWithTimeout(url, {
+  // I2: safeFetch statt fetchWithTimeout — validiert die Ziel-URL UND jede Redirect-Location
+  // gegen private/interne Adressbereiche (SSRF-Schutz), nicht nur den initialen Host.
+  const res = await safeFetch(url, {
     headers: {
       'Authorization': `ApiKey ${getDipApiKey() ?? ''}`,
       'Accept': 'application/json',
       'User-Agent': 'politclarity-backend/0.1',
     },
-  }, 12_000);
+    timeoutMs: 12_000,
+  });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`DIP ${path}: HTTP ${res.status}${body ? ' — ' + body.slice(0, 200) : ''}`);

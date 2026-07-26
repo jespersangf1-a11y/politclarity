@@ -1,7 +1,7 @@
 // BVerfG — wir versuchen mehrere bekannte RSS-/Atom-URLs der Pressemitteilungen.
 // Die Domain rotiert ihre Feeds gelegentlich; der erste funktionierende gewinnt.
 
-import { fetchWithTimeout, readTextCapped } from './safeFetch';
+import { safeFetch, readTextCapped } from './safeFetch';
 
 const FEEDS = [
   'https://www.bundesverfassungsgericht.de/SiteGlobals/Functions/RSSFeed/DE/RSSNewsfeed/RSSNewsfeed.xml',
@@ -41,7 +41,10 @@ function parseFeed(xml: string, limit: number): BverfgItem[] {
 export async function fetchBverfgFeed(limit = 10): Promise<BverfgItem[]> {
   for (const url of FEEDS) {
     try {
-      const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'politclarity-backend/0.1' } }, 10_000);
+      // I2: safeFetch statt fetchWithTimeout — validiert die Ziel-URL UND jede Redirect-Location
+      // gegen private/interne Adressbereiche (SSRF-Schutz). Besonders wichtig hier: der
+      // rsshub.app-Fallback ist ein Drittanbieter-Spiegel, kein offizieller Endpoint.
+      const res = await safeFetch(url, { headers: { 'User-Agent': 'politclarity-backend/0.1' }, timeoutMs: 10_000 });
       if (!res.ok) {
         console.warn(`[BVerfG] ${url} HTTP ${res.status}`);
         continue;

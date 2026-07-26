@@ -1,7 +1,7 @@
 // abgeordnetenwatch.de v2 — offene API, JSON-API-Standard
 // https://www.abgeordnetenwatch.de/api
 
-import { fetchWithTimeout, readTextCapped } from './safeFetch';
+import { safeFetch, readTextCapped } from './safeFetch';
 
 const BASE = 'https://www.abgeordnetenwatch.de/api/v2';
 
@@ -15,12 +15,15 @@ export interface AwPolitician {
 }
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const res = await fetchWithTimeout(`${BASE}${path}`, {
+  // I2: safeFetch statt fetchWithTimeout — validiert die Ziel-URL UND jede Redirect-Location
+  // gegen private/interne Adressbereiche (SSRF-Schutz), nicht nur den initialen Host.
+  const res = await safeFetch(`${BASE}${path}`, {
     headers: {
       'User-Agent': 'politclarity-backend/0.1',
       'Accept': 'application/json',
     },
-  }, 12_000);
+    timeoutMs: 12_000,
+  });
   if (!res.ok) {
     throw new Error(`abgeordnetenwatch ${path}: HTTP ${res.status}`);
   }

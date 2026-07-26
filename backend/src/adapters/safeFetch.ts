@@ -229,9 +229,12 @@ export async function fetchWithTimeout(
 
 export async function safeFetch(
   url: string,
-  opts: RequestInit & { timeoutMs?: number; maxRedirects?: number; maxBytes?: number } = {}
+  // M5: kein `maxBytes` hier — das würde eine Garantie vortäuschen, die safeFetch nicht
+  // einlöst. Der Byte-Cap wird ausschließlich von `readTextCapped` (bzw. dem jeweiligen
+  // Aufrufer, siehe contentFetcher.ts) beim Body-Lesen durchgesetzt, nicht beim Fetch selbst.
+  opts: RequestInit & { timeoutMs?: number; maxRedirects?: number } = {}
 ): Promise<Response> {
-  const { timeoutMs = 12_000, maxRedirects = 3, maxBytes: _maxBytes, ...rest } = opts;
+  const { timeoutMs = 12_000, maxRedirects = 3, ...rest } = opts;
   let currentUrl = url;
   let redirects = 0;
   while (true) {

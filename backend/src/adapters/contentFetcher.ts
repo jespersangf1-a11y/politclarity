@@ -93,7 +93,8 @@ export async function fetchContent(
     // Adressbereiche und übernimmt Timeout + Redirect-Handling.
     res = await fetcher(url, {
       timeoutMs: FETCH_TIMEOUT_MS,
-      maxBytes: MAX_BYTES,
+      // M5: safeFetch nimmt kein maxBytes mehr entgegen — der Byte-Cap wird unten beim
+      // Body-Lesen (bis MAX_BYTES) selbst durchgesetzt, nicht beim Fetch-Aufruf.
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; politclarity-bot/0.1; +https://politclarity.de)',
         'Accept': 'text/html,application/xhtml+xml,application/xml,*/*',

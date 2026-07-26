@@ -32,7 +32,7 @@ import { useLiveDataStore } from '@/store/liveDataStore';
 import { LiveTopicsList } from '@/components/LiveTopicsList';
 import { FocusSheet } from '@/components/FocusSheet';
 import { FocusBadge } from '@/components/FocusBadge';
-import { useFocusStore, topicMatchesThema, topicMatchesQuelle } from '@/store/focusStore';
+import { useFocusStore, matchesFocus } from '@/store/focusStore';
 import { IS_LIVE_BACKEND } from '@/utils/env';
 import { useLiveActors, groupActors } from '@/hooks/useLiveActors';
 import { buildLiveRows } from '@/data/overviewRows';
@@ -69,9 +69,12 @@ export default function OverviewScreen() {
   );
 
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
+  const focusThemen = useFocusStore((s) => s.themen);
+  const focusQuellen = useFocusStore((s) => s.quellen);
   const counts = useMemo(() => {
     const hasLive = IS_LIVE_BACKEND && Object.keys(liveTopicsMap).length > 0;
-    const all = hasLive ? Object.values(liveTopicsMap) : Object.values(topics);
+    const source = hasLive ? Object.values(liveTopicsMap) : Object.values(topics);
+    const all = source.filter((t: Topic) => matchesFocus(t.title, t.juris, focusThemen, focusQuellen));
     return {
       alle: all.length,
       bund: all.filter((t: Topic) => t.jurisdiction === 'bund').length,
@@ -79,7 +82,7 @@ export default function OverviewScreen() {
       eu: all.filter((t: Topic) => t.jurisdiction === 'eu').length,
       international: all.filter((t: Topic) => t.jurisdiction === 'international').length,
     };
-  }, [liveTopicsMap]);
+  }, [liveTopicsMap, focusThemen, focusQuellen]);
 
   const filterOptions: FilterOption[] = useMemo(
     () => [
@@ -195,14 +198,22 @@ export default function OverviewScreen() {
 function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRouter>; jurisFilter: JurisFilter }) {
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
   const bulkFetchStatus = useLiveDataStore((s) => s.bulkFetchStatus);
+  const focusThemen = useFocusStore((s) => s.themen);
+  const focusQuellen = useFocusStore((s) => s.quellen);
   const topicCount = Object.keys(liveTopicsMap).length;
 
   const liveRows = useMemo(
     () =>
       IS_LIVE_BACKEND && topicCount > 0
-        ? buildLiveRows(rows, Object.values(liveTopicsMap) as Topic[], jurisFilter)
+        ? buildLiveRows(
+            rows,
+            (Object.values(liveTopicsMap) as Topic[]).filter((t) =>
+              matchesFocus(t.title, t.juris, focusThemen, focusQuellen)
+            ),
+            jurisFilter
+          )
         : [],
-    [liveTopicsMap, jurisFilter]
+    [liveTopicsMap, jurisFilter, focusThemen, focusQuellen]
   );
 
   // Demo-Modus / kein Backend konfiguriert: NIE das leere rows-Template rendern.

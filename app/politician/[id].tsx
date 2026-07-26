@@ -36,15 +36,18 @@ export default function PoliticianDetailScreen() {
   useEffect(() => {
     if (p) return; // statisches Profil vorhanden — kein Backend nötig
     if (!id) return;
+    let active = true;
     setDynLoading(true);
     setDynError(null);
     fetchPoliticianProfile(id)
       .then((profile) => {
+        if (!active) return;
         if (profile) setDynamic(profile);
         else setDynError('Profil nicht im Backend gefunden.');
       })
-      .catch((e) => setDynError(e?.message || 'Fehler beim Laden'))
-      .finally(() => setDynLoading(false));
+      .catch((e) => { if (active) setDynError(e?.message || 'Fehler beim Laden'); })
+      .finally(() => { if (active) setDynLoading(false); });
+    return () => { active = false; };
   }, [id, p]);
 
   if (!p && dynLoading) {

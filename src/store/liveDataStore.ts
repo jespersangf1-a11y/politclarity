@@ -2,8 +2,14 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchTopic, fetchTopics, pingApi } from '@/data/dataService';
 import type { Topic } from '@/data/types';
+import { createRequestGuard, shouldSkipBulkFetch } from './liveFetchGuards';
 
 const CACHE_KEY = '@politclarity:liveCache';
+
+// Modul-globaler Guard: nur die neueste Anfrage pro Key committet ihren State.
+const guard = createRequestGuard();
+// Bulk-Refreshes (Mount / Resume / Timer) werden innerhalb dieses Fensters koalesziert.
+const BULK_COALESCE_MS = 30_000;
 
 type FetchStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -61,9 +67,12 @@ export const useLiveDataStore = create<State>((set, get) => ({
 
   refreshAll: async () => {
     if (get().bulkFetchStatus === 'loading') return;
+    if (shouldSkipBulkFetch(get().lastBulkFetchAt, Date.now(), BULK_COALESCE_MS)) return;
+    const token = guard.next('bulk');
     set({ bulkFetchStatus: 'loading' });
     try {
       const data = await fetchTopics();
+      if (!guard.isCurrent('bulk', token)) return;
       const now = Date.now();
       const next: Record<string, number> = { ...get().lastFetchedAtByTopic };
       Object.keys(data).forEach((id) => { next[id] = now; });
@@ -76,6 +85,7 @@ export const useLiveDataStore = create<State>((set, get) => ({
       });
       persistCache({ topics: data, lastFetchedAtByTopic: next, lastBulkFetchAt: now });
     } catch (e: any) {
+      if (!guard.isCurrent('bulk', token)) return;
       set({ bulkFetchStatus: 'error', apiOnline: false });
     }
   },
@@ -83,12 +93,15 @@ export const useLiveDataStore = create<State>((set, get) => ({
   refreshTopic: async (id) => {
     const status = get().fetchStatusByTopic[id];
     if (status === 'loading') return;
+    const key = 'topic:' + id;
+    const token = guard.next(key);
     set({
       fetchStatusByTopic: { ...get().fetchStatusByTopic, [id]: 'loading' },
       errorByTopic: { ...get().errorByTopic, [id]: null },
     });
     try {
       const t = await fetchTopic(id);
+      if (!guard.isCurrent(key, token)) return;
       if (!t) {
         set({
           fetchStatusByTopic: { ...get().fetchStatusByTopic, [id]: 'error' },
@@ -106,6 +119,7 @@ export const useLiveDataStore = create<State>((set, get) => ({
       const s = get();
       persistCache({ topics: s.topics, lastFetchedAtByTopic: s.lastFetchedAtByTopic, lastBulkFetchAt: s.lastBulkFetchAt });
     } catch (e: any) {
+      if (!guard.isCurrent(key, token)) return;
       set({
         fetchStatusByTopic: { ...get().fetchStatusByTopic, [id]: 'error' },
         errorByTopic: { ...get().errorByTopic, [id]: 'Verbindung fehlgeschlagen' },

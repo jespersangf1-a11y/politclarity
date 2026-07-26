@@ -1,8 +1,15 @@
 import { fetchContent, FetchedContent } from '../adapters/contentFetcher';
 import { complete, isAnthropicAvailable } from '../adapters/anthropic';
+import { z } from 'zod';
 
-export type MediaFormat = 'talkshow' | 'podcast' | 'artikel' | 'video' | 'rede' | 'social';
-export type Depth = 'quick' | 'standard' | 'deep';
+export const MEDIA_FORMATS = ['talkshow', 'podcast', 'artikel', 'video', 'rede', 'social'] as const;
+export type MediaFormat = typeof MEDIA_FORMATS[number];
+
+export const DEPTHS = ['quick', 'standard', 'deep'] as const;
+export type Depth = typeof DEPTHS[number];
+
+export const FOCUS_KEYS = ['summary', 'takeaways', 'participants', 'factcheck', 'talkingpoints', 'redflags', 'crossrefs', 'actions'] as const;
+export type FocusKey = typeof FOCUS_KEYS[number];
 
 export interface AnalyzeRequest {
   url?: string;
@@ -38,6 +45,59 @@ export interface AnalysisResponse {
     sourceUrl?: string;
     note?: string;
   };
+}
+
+const StatusEnum = z.enum(['bestätigt', 'bestritten', 'teilweise', 'unbelegt']);
+const EmpfehlungEnum = z.enum(['gut-recherchiert', 'hoertenswert', 'oberflaechlich', 'mit-vorsicht']);
+const NextActionTypeEnum = z.enum(['topic', 'diskurs', 'politician', 'url', 'glossar']);
+
+// Strikte Whitelist der LLM-Ausgabefelder. Unbekannte Keys werden verworfen (zod
+// .object() = strip), ungültige Enum-/Typwerte via .catch() auf sichere Defaults
+// normalisiert. So kann kein Fremdfeld und kein injizierter Enum-Wert durchsickern.
+const LLMAnalysisSchema = z.object({
+  oneSentence: z.string().catch(''),
+  worumGehtsBei: z.string().catch(''),
+  bigPicture: z.string().catch(''),
+  participants: z.array(z.object({
+    name: z.string().catch(''),
+    rolle: z.string().catch(''),
+    haltung: z.string().catch(''),
+    zugewieseneAussagen: z.number().catch(0),
+  })).catch([]),
+  themes: z.array(z.object({
+    title: z.string().catch(''),
+    summary: z.string().catch(''),
+  })).catch([]),
+  factClaims: z.array(z.object({
+    claim: z.string().catch(''),
+    by: z.string().catch(''),
+    status: StatusEnum.catch('unbelegt'),
+    detail: z.string().catch(''),
+    sources: z.array(z.string()).optional().catch(undefined),
+  })).catch([]),
+  talkingPointsSpotted: z.array(z.object({
+    phrase: z.string().catch(''),
+    frame: z.string().catch(''),
+    einordnung: z.string().catch(''),
+  })).catch([]),
+  rotFlaggenSpotted: z.array(z.string()).catch([]),
+  takeaways: z.array(z.string()).catch([]),
+  nextActions: z.array(z.object({
+    label: z.string().catch(''),
+    type: NextActionTypeEnum.catch('url'),
+    url: z.string().optional().catch(undefined),
+  })).catch([]),
+  empfehlung: EmpfehlungEnum.catch('hoertenswert'),
+  empfehlungBegruendung: z.string().catch(''),
+  zeitErsparnis: z.string().optional().catch(undefined),
+});
+
+export type LLMAnalysis = z.infer<typeof LLMAnalysisSchema>;
+
+// Parst das rohe LLM-Objekt gegen das Schema. Wirft nur, wenn die Eingabe gar kein
+// Objekt ist — dann greift im Aufrufer der Heuristik-Fallback.
+export function normalizeAnalysis(parsed: unknown): LLMAnalysis {
+  return LLMAnalysisSchema.parse(parsed);
 }
 
 function buildSystemPrompt(): string {

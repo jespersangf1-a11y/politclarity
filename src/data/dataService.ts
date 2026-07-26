@@ -13,16 +13,6 @@ interface FetchOptions {
   signal?: AbortSignal;
 }
 
-function delay(min: number, max: number, signal?: AbortSignal): Promise<void> {
-  const ms = Math.round(min + Math.random() * (max - min));
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(resolve, ms);
-    if (signal) {
-      signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); });
-    }
-  });
-}
-
 function ageTopic(t: Topic): Topic {
   const nowISO = new Date().toISOString();
   const year = new Date().getFullYear();
@@ -158,7 +148,6 @@ export async function fetchTopics(opts: FetchOptions = {}): Promise<Record<strin
       console.warn('[live] fetchTopics fallback:', e.message);
     }
   }
-  await delay(220, 700, opts.signal);
   const out: Record<string, Topic> = {};
   Object.entries(localTopics).forEach(([id, t]) => { out[id] = ageTopic(t); });
   return out;
@@ -174,7 +163,6 @@ export async function pingApi(opts: FetchOptions = {}): Promise<{ ok: boolean; l
       return { ok: false, latencyMs: -1, live: true };
     }
   }
-  await delay(60, 220, opts.signal);
   return { ok: true, latencyMs: Date.now() - t0, live: false };
 }
 

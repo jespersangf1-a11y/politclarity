@@ -1,11 +1,26 @@
 // Bundestag DIP — https://search.dip.bundestag.de
 // Auth: API-Key als HTTP-Header (nicht mehr als URL-Param laut Doku 2024)
 // Doku: https://dip.bundestag.de/über-dip/hilfe/api
-// Falls kein eigener Key vorhanden, wird man auf einen Public-Test-Key zurückfallen,
-// der gelegentlich rotiert. Setze DIP_API_KEY in .env wenn du einen eigenen hast.
+// Der API-Key wird AUSSCHLIESSLICH aus process.env.DIP_API_KEY gelesen — kein Code-Fallback.
+// Ohne Key wird die DIP-Quelle übersprungen (return [] aus fetchRecentVorgaenge),
+// analog zum Verhalten bei fehlendem ANTHROPIC_API_KEY.
 
 const DIP_BASE = 'https://search.dip.bundestag.de/api/v1';
-const DIP_API_KEY = process.env.DIP_API_KEY || 'I9FKdC2.hbfefNWCY336dL6x62vfwNKpoN2RZ1Q5Mb';
+
+/** Liest den DIP-API-Key ausschließlich aus der Umgebung. Kein Code-Fallback. */
+export function getDipApiKey(): string | undefined {
+  return process.env.DIP_API_KEY;
+}
+
+let warnedNoKey = false;
+function warnNoKeyOnce(): void {
+  if (warnedNoKey) return;
+  warnedNoKey = true;
+  console.warn(
+    '[DIP] DIP_API_KEY nicht gesetzt — DIP-Quelle wird übersprungen. ' +
+      'Setze DIP_API_KEY in backend/.env, um Bundestags-Vorgänge zu laden.',
+  );
+}
 
 export interface DipVorgang {
   id: string;
@@ -21,7 +36,7 @@ async function fetchJson<T>(path: string): Promise<T> {
   const url = `${DIP_BASE}${path}${path.includes('?') ? '&' : '?'}format=json`;
   const res = await fetch(url, {
     headers: {
-      'Authorization': `ApiKey ${DIP_API_KEY}`,
+      'Authorization': `ApiKey ${getDipApiKey() ?? ''}`,
       'Accept': 'application/json',
       'User-Agent': 'politclarity-backend/0.1',
     },
@@ -34,6 +49,10 @@ async function fetchJson<T>(path: string): Promise<T> {
 }
 
 export async function fetchRecentVorgaenge(limit = 30): Promise<DipVorgang[]> {
+  if (!getDipApiKey()) {
+    warnNoKeyOnce();
+    return [];
+  }
   try {
     // f.zuordnung=BT filtert auf Bundestags-Vorgänge
     const data: any = await fetchJson(`/vorgang?f.zuordnung=BT&format=json`);

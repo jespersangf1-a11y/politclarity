@@ -239,17 +239,30 @@ export async function safeFetch(
     // Location, so an attacker cannot rebind DNS between validation and connection on any hop.
     const pinned = await resolveValidatedAddress(currentUrl);
     const dispatcher = buildPinnedDispatcher(pinned);
-    // Widened locally (RequestInit doesn't declare `dispatcher`, undici's fetch honors it at
-    // runtime regardless). Keeping `fetchWithTimeout`'s own signature untouched -
-    // `dispatcher` just rides along inside the `opts` object it forwards to `fetch`.
-    const initWithDispatcher: RequestInit & { dispatcher?: Agent } = {
+    // No explicit `RequestInit & { dispatcher?: Agent }` annotation here (on purpose): the
+    // global `RequestInit` already declares an optional `dispatcher` field typed against Node's
+    // bundled `undici-types` package, so intersecting it with `{ dispatcher?: Agent }` (the
+    // `undici` package's own class) forces TS to merge the two into `Dispatcher & Agent` - two
+    // separate type declarations for the same runtime shape that don't structurally line up
+    // (their installed versions differ slightly). Leaving this literal un-annotated lets TS
+    // infer `dispatcher`'s type fresh (as `Agent`, since it's assigned last) instead of merging.
+    const initWithDispatcher = {
       ...rest,
-      redirect: "manual",
+      redirect: "manual" as const,
       dispatcher,
     };
     let res: Response;
     try {
-      res = await fetchWithTimeout(currentUrl, initWithDispatcher, timeoutMs);
+      res = await fetchWithTimeout(
+        currentUrl,
+        // Cast: `fetchWithTimeout`'s public signature intentionally keeps the global
+        // `RequestInit` type (see comment there), whose `dispatcher` is typed against Node's
+        // `undici-types`. The object above carries the `undici` package's own `Agent` instead -
+        // functionally identical at runtime (undici's `fetch` reads `dispatcher` structurally),
+        // just a different TS declaration, hence the cast at this call boundary.
+        initWithDispatcher as unknown as RequestInit,
+        timeoutMs
+      );
     } catch (err) {
       await dispatcher.close().catch(() => {});
       throw err;

@@ -1,7 +1,7 @@
 // SSRF-Schutz + Timeout-Wrapper fuer alle ausgehenden HTTP-Requests des Backends.
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
-import { Agent } from "undici";
+import { fetch as undiciFetch, Agent } from "undici";
 
 export class SsrfError extends Error {
   constructor(message: string) {
@@ -206,7 +206,22 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...opts, signal: controller.signal });
+    // Route through undici's OWN `fetch` (not Node's global `fetch`), so the pinned
+    // `dispatcher` built by `buildPinnedDispatcher` is always consumed by the exact same
+    // undici instance that constructed it. Node's global `fetch` is powered by whatever
+    // undici version Node happens to vendor internally (`process.versions.undici`); passing a
+    // dispatcher built from the userland `undici` package into it only works when that
+    // installed version exactly matches Node's internal one, otherwise it throws
+    // `InvalidArgumentError` and takes down every outbound fetch. Using undici's own `fetch`
+    // end-to-end removes that coupling entirely - registry drift within the `undici` major is
+    // now harmless. undici's `Response`/`RequestInit` are structurally compatible with the
+    // global fetch types (.ok/.status/.headers.get()/.body/.text()/.json() all present) but are
+    // distinct TS declarations, hence the casts at this boundary.
+    const res = await undiciFetch(url, {
+      ...opts,
+      signal: controller.signal,
+    } as unknown as Parameters<typeof undiciFetch>[1]);
+    return res as unknown as Response;
   } finally {
     clearTimeout(timer);
   }

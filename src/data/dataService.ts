@@ -182,3 +182,102 @@ export async function pingApi(opts: FetchOptions = {}): Promise<{ ok: boolean; l
 }
 
 export const apiBase = API_BASE_URL || 'demo://local';
+
+// ============================================================
+// Politiker:innen, Akteure, Diskurse — Backend-Endpoints
+// ============================================================
+
+export interface BackendPoliticianProfile {
+  id: string;
+  name: string;
+  fullName: string;
+  initials: string;
+  tint: string;
+  role: string;
+  partyLabel?: string;
+  constituency?: string;
+  shortDescription: string;
+  longDescription: string;
+  schwerpunkte: string[];
+  bio: { born: string; background: string; inPoliticsSince: string; education?: string };
+  contact?: { email?: string; web?: string };
+  source: { name: string; url: string };
+  generatedISO: string;
+  provenance: { mode: 'llm' | 'basic'; note: string };
+}
+
+export interface BackendActor {
+  id: string;
+  name: string;
+  role: string;
+  initials: string;
+  tint: string;
+  description: string;
+  stats: { v: string; l: string }[];
+  activity: number[];
+  activityLabels: string[];
+  group: 'parteien' | 'ministerien' | 'institutionen';
+  source: { name: string; url?: string };
+}
+
+export interface BackendDiskurs {
+  id: string;
+  title: string;
+  summary: string;
+  positions: { label: string; text: string }[];
+  itemCount: number;
+  jurisdictions: string[];
+  sources: string[];
+  links: { title: string; url: string; source: string }[];
+  windowDays: number;
+  generatedISO: string;
+  provenance: { mode: 'llm' | 'heuristic'; note: string };
+}
+
+export async function fetchPoliticianProfile(id: string, opts: FetchOptions = {}): Promise<BackendPoliticianProfile | null> {
+  if (!IS_LIVE_BACKEND) return null;
+  try {
+    const resp = await fetchFromBackend<{ data: BackendPoliticianProfile }>(`/api/v1/politicians/${encodeURIComponent(id)}`, opts);
+    return resp.data;
+  } catch (e: any) {
+    if (!(e instanceof BackendHttpError) || e.status !== 404) {
+      console.warn('[live] fetchPoliticianProfile failed:', e.message);
+    }
+    return null;
+  }
+}
+
+export async function fetchActors(opts: FetchOptions = {}): Promise<BackendActor[]> {
+  if (!IS_LIVE_BACKEND) return [];
+  try {
+    const resp = await fetchFromBackend<{ data: BackendActor[] }>('/api/v1/actors', opts);
+    return Array.isArray(resp.data) ? resp.data : [];
+  } catch (e: any) {
+    console.warn('[live] fetchActors failed:', e.message);
+    return [];
+  }
+}
+
+export async function fetchDiskurse(opts: FetchOptions = {}): Promise<BackendDiskurs[]> {
+  if (!IS_LIVE_BACKEND) return [];
+  try {
+    const resp = await fetchFromBackend<{ data: BackendDiskurs[] }>('/api/v1/diskurse', opts);
+    return Array.isArray(resp.data) ? resp.data : [];
+  } catch (e: any) {
+    console.warn('[live] fetchDiskurse failed:', e.message);
+    return [];
+  }
+}
+
+export async function fetchDiskurs(id: string, opts: FetchOptions = {}): Promise<BackendDiskurs | null> {
+  if (!IS_LIVE_BACKEND) return null;
+  try {
+    const resp = await fetchFromBackend<{ data: BackendDiskurs }>(`/api/v1/diskurse/${encodeURIComponent(id)}`, opts);
+    return resp.data;
+  } catch (e: any) {
+    if (!(e instanceof BackendHttpError) || e.status !== 404) {
+      console.warn('[live] fetchDiskurs failed:', e.message);
+    }
+    return null;
+  }
+}

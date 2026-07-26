@@ -30,7 +30,11 @@ import { haptics } from '@/utils/haptics';
 import { useLiveAll } from '@/hooks/useLiveAll';
 import { useLiveDataStore } from '@/store/liveDataStore';
 import { LiveTopicsList } from '@/components/LiveTopicsList';
+import { FocusSheet } from '@/components/FocusSheet';
+import { FocusBadge } from '@/components/FocusBadge';
+import { useFocusStore, topicMatchesThema, topicMatchesQuelle } from '@/store/focusStore';
 import { IS_LIVE_BACKEND } from '@/utils/env';
+import { useLiveActors, groupActors } from '@/hooks/useLiveActors';
 
 type Mode = 'themen' | 'akteure';
 type JurisFilter = 'alle' | 'bund' | 'land' | 'eu' | 'international';
@@ -42,6 +46,7 @@ export default function OverviewScreen() {
   const [mode, setMode] = useState<Mode>('themen');
   const [jurisFilter, setJurisFilter] = useState<JurisFilter>('alle');
   const [refreshing, setRefreshing] = useState(false);
+  const [focusSheetOpen, setFocusSheetOpen] = useState(false);
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
 
   const today = useMemo(() => {
@@ -168,7 +173,12 @@ export default function OverviewScreen() {
         {mode === 'themen' ? (
           <>
             <View style={styles.filterRow}>
-              <FilterChips options={filterOptions} active={jurisFilter} onChange={(v) => setJurisFilter(v as JurisFilter)} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <FilterChips options={filterOptions} active={jurisFilter} onChange={(v) => setJurisFilter(v as JurisFilter)} />
+                </View>
+                <FocusBadge onPress={() => setFocusSheetOpen(true)} />
+              </View>
             </View>
             <ThemenView router={router} jurisFilter={jurisFilter} />
           </>
@@ -176,6 +186,7 @@ export default function OverviewScreen() {
           <AkteureView router={router} />
         )}
       </ScrollView>
+      <FocusSheet visible={focusSheetOpen} onClose={() => setFocusSheetOpen(false)} />
     </SafeAreaView>
   );
 }
@@ -184,10 +195,49 @@ function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRout
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
   const hasLiveData = IS_LIVE_BACKEND && Object.keys(liveTopicsMap).length > 0;
 
-  // Wenn Live-Backend echte Topics liefert, zeigen wir die — nicht die statischen rows.ts-Slots
-  if (hasLiveData) {
-    return <LiveTopicsList jurisFilter={jurisFilter} />;
-  }
+  // Wenn Live-Daten da sind: die alten Tile-Layouts dynamisch mit aktuellen
+  // Topics passender Kategorie befüllen, statt der hardcoded rows.ts-IDs.
+  const liveRows: typeof rows = useMemo(() => {
+    if (!hasLiveData) return rows;
+    const allLive = Object.values(liveTopicsMap) as Topic[];
+    const pickByType = (type: Topic['type'], n: number, exclude: Set<string>): string[] => {
+      const matching = allLive
+        .filter((t) => t.type === type && !exclude.has(t.id))
+        .filter((t) => jurisFilter === 'alle' || t.jurisdiction === jurisFilter)
+        .sort((a, b) => {
+          const da = a.lastCheckedISO ? new Date(a.lastCheckedISO).getTime() : 0;
+          const db = b.lastCheckedISO ? new Date(b.lastCheckedISO).getTime() : 0;
+          return db - da;
+        })
+        .slice(0, n)
+        .map((t) => t.id);
+      matching.forEach((id) => exclude.add(id));
+      return matching;
+    };
+
+    const used = new Set<string>();
+    return rows.map((row) => {
+      const type = row.id as Topic['type'];
+      const heroNeeded = row.hero ? 1 : 0;
+      const stackNeeded = row.stack?.length || 0;
+      const itemsNeeded = row.items?.length || 0;
+      const total = heroNeeded + stackNeeded + itemsNeeded;
+      const picks = pickByType(type, total, used);
+      if (picks.length === 0) return row; // kein passendes Live-Topic → statisch bleiben
+
+      const next = { ...row };
+      let i = 0;
+      if (heroNeeded) { next.hero = picks[i] || row.hero; i++; }
+      if (stackNeeded) {
+        next.stack = row.stack!.map((s, idx) => picks[i + idx] || s);
+        i += stackNeeded;
+      }
+      if (itemsNeeded) {
+        next.items = row.items!.map((s, idx) => picks[i + idx] || s);
+      }
+      return next;
+    });
+  }, [hasLiveData, liveTopicsMap, jurisFilter]);
 
   const getTopic = (id: string) => liveTopicsMap[id] || topics[id];
   const handleTopic = (id: string) => router.push(`/topic/${id}`);
@@ -195,7 +245,7 @@ function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRout
     if (jurisFilter === 'alle') return true;
     return getTopic(id)?.jurisdiction === jurisFilter;
   };
-  const filteredRows = rows
+  const filteredRows = liveRows
     .map((row) => {
       const heroOk = row.hero ? matchesFilter(row.hero) : false;
       const stackOk = row.stack ? row.stack.some(matchesFilter) : false;
@@ -234,6 +284,7 @@ function FilterEmptyState({ filter }: { filter: JurisFilter }) {
 }
 
 function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: string) => void; jurisFilter: JurisFilter }) {
+  const router = useRouter();
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
   const getTopic = (id: string) => liveTopicsMap[id] || topics[id];
   const matchesFilter = (id: string) => {
@@ -328,59 +379,102 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
   };
   return (
     <View style={styles.rowSection}>
-      <RowLabel icon={row.icon as IconName} label={activeCount > 0 ? `${row.label} · ${activeCount} aktiv` : row.label} />
+      <RowLabel
+        icon={row.icon as IconName}
+        label={activeCount > 0 ? `${row.label} · ${activeCount} aktiv` : row.label}
+        onAllPress={() => router.push({ pathname: '/topics-list', params: { type: row.id } })}
+      />
       {renderRowContent()}
     </View>
   );
 }
 
+// Akteure-Übersicht mit Live-Daten aus dem Backend (Parteien, Ministerien, Institutionen)
 function AkteureView({ router }: { router: ReturnType<typeof useRouter> }) {
   const { colors } = useTheme();
+  const { actors: liveActors, loading, error } = useLiveActors();
+  const grouped = useMemo(() => groupActors(liveActors), [liveActors]);
   const handleActor = (id: string) => router.push(`/actor/${id}`);
+
+  const ROW_DEFS: { id: 'parteien' | 'ministerien' | 'institutionen'; label: string }[] = [
+    { id: 'parteien', label: 'Parteien' },
+    { id: 'ministerien', label: 'Ministerien' },
+    { id: 'institutionen', label: 'Institutionen' },
+  ];
+
+  if (loading && liveActors.length === 0) {
+    return (
+      <View style={[styles.empty, { borderColor: colors.borderTertiary }]}>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Akteure werden geladen …</Text>
+        <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
+          Parteien aus abgeordnetenwatch, Ministerien und Institutionen aus offiziellen RSS-Feeds.
+        </Text>
+      </View>
+    );
+  }
+
+  if (error && liveActors.length === 0) {
+    return (
+      <View style={[styles.empty, { borderColor: colors.borderTertiary }]}>
+        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Backend nicht erreichbar</Text>
+        <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
+          {error}{'\n\n'}Stelle sicher, dass das POLITclarity-Backend läuft und EXPO_PUBLIC_API_BASE_URL gesetzt ist.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <>
-      {actorRows.map((row) => (
-        <View key={row.id} style={styles.rowSection}>
-          <Pressable
-            onPress={() => router.push({ pathname: '/akteure-list', params: { group: row.id } })}
-            accessibilityRole="button"
-            accessibilityLabel={`Alle ${row.label} anzeigen`}
-            style={({ pressed }) => [
-              styles.actorRowLabel,
-              { opacity: pressed ? 0.6 : 1 },
-            ]}
-            hitSlop={8}
-          >
-            <Text style={[styles.actorRowLabelText, { color: colors.textPrimary }]}>{row.label}</Text>
-            <Text style={[styles.actorRowLink, { color: colors.textTertiary }]}>alle ›</Text>
-          </Pressable>
-          <View style={styles.actorGrid}>
-            {row.items.map((id) => {
-              const a = actors[id]; if (!a) return null;
-              const topicHint = (a.activeTopics || []).slice(0, 1).map((tid) => topics[tid]?.title).filter(Boolean).join(' · ') || '—';
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => handleActor(id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Profil von ${a.name} öffnen`}
-                  style={({ pressed }) => [
-                    styles.actorCard,
-                    { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },
-                  ]}
-                >
-                  <Avatar initials={a.initials} tint={a.tint} size={40} />
-                  <View style={styles.actorCardText}>
-                    <Text style={[styles.actorCardName, { color: colors.textPrimary }]} numberOfLines={1}>{a.name}</Text>
-                    <Text style={[styles.actorCardRole, { color: colors.textTertiary }]} numberOfLines={1}>{a.role}</Text>
-                    <Text style={[styles.actorCardTopics, { color: colors.textSecondary }]} numberOfLines={1}>{topicHint}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+      {ROW_DEFS.map((row) => {
+        const items = grouped[row.id] || [];
+        return (
+          <View key={row.id} style={styles.rowSection}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/akteure-list', params: { group: row.id } })}
+              accessibilityRole="button"
+              accessibilityLabel={`Alle ${row.label} anzeigen`}
+              style={({ pressed }) => [
+                styles.actorRowLabel,
+                { opacity: pressed ? 0.6 : 1 },
+              ]}
+              hitSlop={8}
+            >
+              <Text style={[styles.actorRowLabelText, { color: colors.textPrimary }]}>
+                {row.label}{items.length > 0 ? ` · ${items.length}` : ''}
+              </Text>
+              <Text style={[styles.actorRowLink, { color: colors.textTertiary }]}>alle ›</Text>
+            </Pressable>
+            <View style={styles.actorGrid}>
+              {items.length === 0 ? (
+                <Text style={[styles.actorCardRole, { color: colors.textTertiary, padding: 8 }]}>
+                  Aktuell keine Daten erfasst.
+                </Text>
+              ) : (
+                items.slice(0, 5).map((a) => (
+                  <Pressable
+                    key={a.id}
+                    onPress={() => handleActor(a.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Profil von ${a.name} öffnen`}
+                    style={({ pressed }) => [
+                      styles.actorCard,
+                      { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },
+                    ]}
+                  >
+                    <Avatar initials={a.initials} tint={a.tint as any} size={40} />
+                    <View style={styles.actorCardText}>
+                      <Text style={[styles.actorCardName, { color: colors.textPrimary }]} numberOfLines={1}>{a.name}</Text>
+                      <Text style={[styles.actorCardRole, { color: colors.textTertiary }]} numberOfLines={1}>{a.role}</Text>
+                      <Text style={[styles.actorCardTopics, { color: colors.textSecondary }]} numberOfLines={1}>{a.description}</Text>
+                    </View>
+                  </Pressable>
+                ))
+              )}
+            </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </>
   );
 }
@@ -402,35 +496,31 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22, gap: 12 },
   brand: { fontSize: 11, fontWeight: '500', letterSpacing: 1.4, marginBottom: 4 },
   searchBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  heuteBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, alignItems: 'center', marginTop: 14 },
-  heuteBtnText: { fontSize: 12, fontWeight: '500', letterSpacing: -0.05 },
-  heuteBtnSub: { fontSize: 10, marginTop: 2, letterSpacing: 0.4 },
-  title: { fontSize: 22, fontWeight: '500', letterSpacing: -0.5, lineHeight: 26 },
-  sub: { fontSize: 12, marginTop: 6 },
-  toggle: { flexDirection: 'row', borderRadius: 10, padding: 3, marginBottom: 28 },
-  toggleBtn: { flex: 1, paddingVertical: 8, borderRadius: 7, alignItems: 'center' },
+  heuteBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, alignItems: 'center', marginLeft: 4 },
+  heuteBtnText: { fontSize: 12, fontWeight: '500' },
+  heuteBtnSub: { fontSize: 10, marginTop: 2, letterSpacing: 0.2 },
+  title: { fontSize: 26, fontWeight: '500', letterSpacing: -0.6, lineHeight: 30, marginBottom: 4 },
+  sub: { fontSize: 11.5 },
+  toggle: { flexDirection: 'row', borderRadius: 10, padding: 3, marginBottom: 14 },
+  toggleBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
   toggleText: { fontSize: 13, fontWeight: '500' },
-  filterRow: { marginHorizontal: -20, paddingHorizontal: 20, marginBottom: 28 },
-  empty: { paddingVertical: 60, alignItems: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '500', marginBottom: 8 },
-  emptyText: { fontSize: 13, textAlign: 'center', lineHeight: 19, paddingHorizontal: 30 },
-  rowSection: { marginBottom: 38 },
+  filterRow: { marginBottom: 14 },
+  rowSection: { marginBottom: 24 },
   rowFeat: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
-  stackTile: { flex: 1 },
-  rowGrid: { flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  rowGrid: { flexDirection: 'row', gap: 10 },
   quadGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  quadCell: { width: '48%', flexGrow: 1, flexBasis: '47%' },
-  actorRowLabel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginHorizontal: 2 },
-  actorRowLabelText: { fontSize: 13, fontWeight: '500' },
+  quadCell: { width: '48%' },
+  stackTile: { flex: 1 },
+  actorRowLabel: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  actorRowLabelText: { fontSize: 13, fontWeight: '500', letterSpacing: -0.07 },
   actorRowLink: { fontSize: 11 },
-  actorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  actorCard: {
-    width: '48%', flexGrow: 1, flexBasis: '47%', borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth, padding: 14,
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-  },
-  actorCardText: { flex: 1, minWidth: 0 },
-  actorCardName: { fontSize: 14, fontWeight: '500', marginBottom: 2 },
-  actorCardRole: { fontSize: 11.5, marginBottom: 4 },
+  actorGrid: { gap: 8 },
+  actorCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  actorCardText: { flex: 1 },
+  actorCardName: { fontSize: 13.5, fontWeight: '500', marginBottom: 2 },
+  actorCardRole: { fontSize: 11, letterSpacing: 0.2, marginBottom: 3 },
   actorCardTopics: { fontSize: 11.5, lineHeight: 15 },
+  empty: { padding: 32, alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, marginTop: 12 },
+  emptyTitle: { fontSize: 15, fontWeight: '500', marginBottom: 8 },
+  emptyText: { fontSize: 12.5, lineHeight: 18, textAlign: 'center' },
 });

@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useBookmarkStore } from '@/store/bookmarkStore';
 import { useMediaArchiveStore } from '@/store/mediaArchiveStore';
 import { useLiveDataStore } from '@/store/liveDataStore';
+import { useFocusStore } from '@/store/focusStore';
 import { useTheme } from '@/theme/useTheme';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 
@@ -18,6 +19,7 @@ export default function RootLayout() {
   const hydrateBookmarks = useBookmarkStore((s) => s.hydrate);
   const hydrateMediaArchive = useMediaArchiveStore((s) => s.hydrate);
   const hydrateLive = useLiveDataStore((s) => s.hydrate);
+  const hydrateFocus = useFocusStore((s) => s.hydrate);
   const onboardingSeen = useSettingsStore((s) => s.onboardingSeen);
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const router = useRouter();
@@ -29,7 +31,8 @@ export default function RootLayout() {
     hydrateBookmarks();
     hydrateMediaArchive();
     hydrateLive();
-  }, [hydrateFollows, hydrateSettings, hydrateBookmarks, hydrateMediaArchive, hydrateLive]);
+    hydrateFocus();
+  }, [hydrateFollows, hydrateSettings, hydrateBookmarks, hydrateMediaArchive, hydrateLive, hydrateFocus]);
 
   useEffect(() => {
     if (!settingsHydrated) return;
@@ -83,6 +86,7 @@ export default function RootLayout() {
             <Stack.Screen name="foerderungen" />
             <Stack.Screen name="erweiterungen" />
             <Stack.Screen name="akteure-list" />
+            <Stack.Screen name="topics-list" />
             <Stack.Screen name="politicians" />
             <Stack.Screen name="politician/[id]" />
             <Stack.Screen name="diskurs/index" />

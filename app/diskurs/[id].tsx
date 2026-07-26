@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -11,6 +11,7 @@ import { TransparencyFooter } from '@/components/TransparencyFooter';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { topics } from '@/data/topics';
 import { politicians } from '@/data/politicians';
+import { useLiveDiskurs } from '@/hooks/useLiveDiskurse';
 
 const STATUS_COLOR_KEY: Record<'bestätigt' | 'bestritten' | 'teilweise' | 'unbelegt', 'teal' | 'coral' | 'amber' | 'tertiary'> = {
   'bestätigt': 'teal',
@@ -27,6 +28,92 @@ export default function DiskursDetailScreen() {
   const d = diskurse[id || ''];
   const [historyOpen, setHistoryOpen] = useState(false);
   const [quellenOpen, setQuellenOpen] = useState(false);
+  const isLiveId = (id || '').startsWith('diskurs-');
+  const { diskurs: liveD, loading: liveLoading, error: liveError } = useLiveDiskurs(isLiveId ? id : undefined);
+
+  if (!d && isLiveId) {
+    if (liveLoading && !liveD) {
+      return (
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
+          <View style={{ padding: 32, alignItems: 'center' }}>
+            <ActivityIndicator color={colors.textSecondary} />
+            <Text style={{ marginTop: 12, color: colors.textTertiary, fontSize: 12 }}>Diskurs wird geladen …</Text>
+          </View>
+        </SafeAreaView>
+      );
+    }
+    if (liveD) {
+      return (
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            <View style={styles.header}>
+              <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
+                <Icon name="back" color={colors.textSecondary} size={18} />
+                <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
+              </Pressable>
+            </View>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>{liveD.title}</Text>
+            <Text style={[styles.oneliner, { color: colors.textSecondary }]}>{liveD.summary}</Text>
+
+            {liveD.positions.length > 0 ? (
+              <>
+                <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>POSITIONEN</Text>
+                {liveD.positions.map((p, i) => (
+                  <View key={i} style={[styles.lagerCard, { borderColor: colors.borderTertiary }]}>
+                    <Text style={[styles.lagerName, { color: colors.textPrimary }]}>{p.label}</Text>
+                    <Text style={[styles.lagerCore, { color: colors.textSecondary }]}>{p.text}</Text>
+                  </View>
+                ))}
+              </>
+            ) : null}
+
+            <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>QUELLEN ({liveD.links.length})</Text>
+            <View style={[styles.list, { borderColor: colors.borderTertiary }]}>
+              {liveD.links.map((l, i) => (
+                <Pressable
+                  key={i}
+                  onPress={() => Linking.openURL(l.url).catch(() => {})}
+                  style={({ pressed }) => [
+                    styles.linkRow,
+                    {
+                      backgroundColor: pressed ? colors.bgSecondary : 'transparent',
+                      borderBottomColor: colors.borderTertiary,
+                      borderBottomWidth: i < liveD.links.length - 1 ? StyleSheet.hairlineWidth : 0,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.linkSource, { color: colors.textTertiary }]}>{l.source.toUpperCase()}</Text>
+                  <Text style={[styles.linkTitle, { color: colors.textPrimary }]} numberOfLines={3}>{l.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={[styles.metaBox, { backgroundColor: colors.bgSecondary }]}>
+              <Text style={[styles.sectionTag, { color: colors.textTertiary, marginTop: 0 }]}>HERKUNFT</Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17 }}>
+                Modus: {liveD.provenance.mode === 'llm' ? 'LLM-aggregiert (Anthropic)' : 'Keyword-Heuristik'}
+              </Text>
+              <Text style={{ color: colors.textTertiary, fontSize: 11, lineHeight: 16, marginTop: 4, fontStyle: 'italic' }}>
+                {liveD.provenance.note}
+              </Text>
+              <Text style={{ color: colors.textTertiary, fontSize: 11, lineHeight: 16, marginTop: 4 }}>
+                Fenster: {liveD.windowDays} Tage · Quellen: {liveD.itemCount} · Generiert: {new Date(liveD.generatedISO).toLocaleString('de-DE')}
+              </Text>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      );
+    }
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
+        <View style={{ padding: 20 }}>
+          <Text style={{ color: colors.textPrimary, fontSize: 14 }}>
+            Diskurs nicht gefunden.{liveError ? `\n${liveError}` : ''}
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (!d) {
     return (
@@ -402,6 +489,12 @@ const styles = StyleSheet.create({
   begriffDef: { fontSize: 12.5, lineHeight: 18 },
   begriffHinweis: { fontSize: 11.5, lineHeight: 16, marginTop: 8, fontStyle: 'italic' },
   lagerCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 14, marginBottom: 10 },
+  lagerName: { fontSize: 14, fontWeight: '500', marginBottom: 4 },
+  lagerCore: { fontSize: 12.5, lineHeight: 18 },
+  linkRow: { padding: 12 },
+  linkSource: { fontSize: 9.5, fontWeight: '500', letterSpacing: 0.4, marginBottom: 4 },
+  linkTitle: { fontSize: 12.5, lineHeight: 17 },
+  metaBox: { padding: 14, borderRadius: 10, marginTop: 16 },
   lagerLabel: { fontSize: 14, fontWeight: '500', marginBottom: 4 },
   lagerDesc: { fontSize: 12.5, lineHeight: 18, marginBottom: 8 },
   lagerVon: { fontSize: 11, fontStyle: 'italic', marginBottom: 6 },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icon';
 import { diskurse } from '@/data/diskurs';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { SAMPLE_MEDIA_ANALYSES } from '@/data/mediaAnalyses';
+import { useLiveDiskurse } from '@/hooks/useLiveDiskurse';
 
 const HOTNESS_LABEL: Record<'mittel' | 'hoch' | 'sehr-hoch', string> = {
   mittel: 'mittel im Diskurs',
@@ -19,6 +20,7 @@ export default function DiskursTab() {
   const router = useRouter();
   const list = Object.values(diskurse);
   const recentAnalyses = Object.values(SAMPLE_MEDIA_ANALYSES).slice(0, 3);
+  const { diskurse: liveList, loading: liveLoading, error: liveError } = useLiveDiskurse();
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
@@ -50,7 +52,70 @@ export default function DiskursTab() {
           <Icon name="chevron" color={colors.bgPrimary} size={16} />
         </Pressable>
 
-        <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>HEISSE DEBATTEN</Text>
+        <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>LIVE-CLUSTER (LETZTE 7 TAGE)</Text>
+        <Text style={[styles.sectionLead, { color: colors.textSecondary }]}>
+          Aus den letzten 7 Tagen offizieller Tier-1-Quellen automatisch geclustert. Live aus dem Backend
+          aggregiert — wenn ANTHROPIC_API_KEY gesetzt ist via LLM, sonst heuristisch.
+        </Text>
+
+        {liveLoading && liveList.length === 0 ? (
+          <View style={{ paddingVertical: 22, alignItems: 'center' }}>
+            <ActivityIndicator color={colors.textSecondary} />
+            <Text style={{ marginTop: 10, color: colors.textTertiary, fontSize: 11 }}>Diskurse werden aggregiert …</Text>
+          </View>
+        ) : null}
+
+        {liveError && liveList.length === 0 ? (
+          <View style={[styles.diskursCard, { borderColor: colors.borderTertiary }]}>
+            <Text style={{ color: colors.textTertiary, fontSize: 12 }}>
+              Backend nicht erreichbar: {liveError}
+            </Text>
+          </View>
+        ) : null}
+
+        {liveList.length === 0 && !liveLoading && !liveError ? (
+          <View style={[styles.diskursCard, { borderColor: colors.borderTertiary }]}>
+            <Text style={{ color: colors.textTertiary, fontSize: 12 }}>
+              Keine Live-Cluster — in den letzten 7 Tagen ließen sich keine Diskurse aggregieren.
+            </Text>
+          </View>
+        ) : null}
+
+        {liveList.map((d) => (
+          <Pressable
+            key={d.id}
+            onPress={() => router.push(`/diskurs/${d.id}`)}
+            style={({ pressed }) => [
+              styles.diskursCard,
+              { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },
+            ]}
+          >
+            <View style={styles.diskursHead}>
+              <Text style={[styles.hotness, { color: d.provenance.mode === 'llm' ? colors.textInfo : colors.textTertiary, backgroundColor: colors.bgSecondary }]}>
+                {d.provenance.mode === 'llm' ? 'LLM-CLUSTER' : 'HEURISTIK'}
+              </Text>
+              <Text style={[styles.update, { color: colors.textTertiary }]}>{d.itemCount} Quellen · {d.windowDays} Tage</Text>
+            </View>
+            <Text style={[styles.diskursTitle, { color: colors.textPrimary }]}>{d.title}</Text>
+            <Text style={[styles.diskursOne, { color: colors.textSecondary }]}>{d.summary}</Text>
+            {d.positions.length > 0 ? (
+              <View style={[styles.kernfrage, { borderColor: colors.borderInfo }]}>
+                <Text style={[styles.kernfrageLabel, { color: colors.textTertiary }]}>POSITIONEN</Text>
+                <Text style={[styles.kernfrageText, { color: colors.textPrimary }]}>
+                  {d.positions.slice(0, 2).map((p) => p.label).join(' · ')}
+                  {d.positions.length > 2 ? ` +${d.positions.length - 2}` : ''}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.metaRow}>
+              {d.sources.slice(0, 3).map((s) => (
+                <Text key={s} style={[styles.meta, { color: colors.textTertiary }]}>{s}</Text>
+              ))}
+            </View>
+          </Pressable>
+        ))}
+
+        <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>HEISSE DEBATTEN (KURATIERT)</Text>
         <Text style={[styles.sectionLead, { color: colors.textSecondary }]}>
           Diese Themen prägen gerade öffentliche Debatten. Jede Seite zeigt die Lager, ihre Argumente, was belegt ist
           und welche Talking Points dich nicht überraschen sollten.

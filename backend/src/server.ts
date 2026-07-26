@@ -5,6 +5,9 @@ import { cache } from './store/cache';
 import { refreshAll } from './jobs/refreshAll';
 import { analyzeMedia } from './services/mediaAnalysis';
 import { isAnthropicAvailable } from './adapters/anthropic';
+import { buildPoliticianProfile } from './services/politicianProfile';
+import { buildActors } from './services/actorsAggregation';
+import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
 
 const PORT = Number(process.env.PORT || 3030);
 const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 15);
@@ -48,11 +51,77 @@ app.get('/api/v1/politicians', (_req, res) => {
   });
 });
 
-app.get('/api/v1/politicians/:id', (req, res) => {
+app.get('/api/v1/politicians/:id', async (req, res) => {
+  // 1) Cache prüfen (kommt aus dem regulären Refresh-Job)
   const entry = cache.get<Record<string, any>>('politicians');
-  const p = entry?.data?.[req.params.id];
-  if (!p) return res.status(404).json({ error: 'Profil nicht gefunden', id: req.params.id });
-  res.json({ data: p, updatedAt: entry?.updatedAt });
+  const cached = entry?.data?.[req.params.id];
+  if (cached) return res.json({ data: cached, updatedAt: entry?.updatedAt });
+
+  // 2) Dynamisch aus abgeordnetenwatch + LLM bauen (Point B)
+  try {
+    const profile = await buildPoliticianProfile(req.params.id);
+    if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden', id: req.params.id });
+    // In Cache stecken, damit Folge-Requests schnell sind
+    const map = entry?.data || {};
+    map[profile.id] = profile;
+    cache.set('politicians', map);
+    res.json({ data: profile, updatedAt: new Date().toISOString() });
+  } catch (e: any) {
+    console.warn('[politicians/:id] dynamic profile failed:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Akteure (Parteien, Ministerien, Institutionen) — Point C
+app.get('/api/v1/actors', async (_req, res) => {
+  try {
+    const cached = cache.get<{ list: any[]; at: string }>('actors');
+    // Cache 30 Min gültig
+    if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 30 * 60_000) {
+      return res.json({ data: cached.data.list, updatedAt: cached.data.at });
+    }
+    const list = await buildActors();
+    const at = new Date().toISOString();
+    cache.set('actors', { list, at });
+    res.json({ data: list, updatedAt: at });
+  } catch (e: any) {
+    console.warn('[actors] failed:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Diskurse — Point D
+app.get('/api/v1/diskurse', async (_req, res) => {
+  try {
+    const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
+    // Cache 60 Min gültig — LLM-Calls sind teuer
+    if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 60 * 60_000) {
+      return res.json({ data: cached.data.list, updatedAt: cached.data.at });
+    }
+    const list = await buildDiskurse();
+    const at = new Date().toISOString();
+    cache.set('diskurse', { list, at });
+    res.json({ data: list, updatedAt: at });
+  } catch (e: any) {
+    console.warn('[diskurse] failed:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.get('/api/v1/diskurse/:id', async (req, res) => {
+  try {
+    const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
+    let list = cached?.data?.list;
+    if (!list) {
+      list = await buildDiskurse();
+      cache.set('diskurse', { list, at: new Date().toISOString() });
+    }
+    const d = list.find((x) => x.id === req.params.id);
+    if (!d) return res.status(404).json({ error: 'Diskurs nicht gefunden', id: req.params.id });
+    res.json({ data: d, updatedAt: cached?.data?.at || new Date().toISOString() });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
 });
 
 // Manueller Refresh-Trigger

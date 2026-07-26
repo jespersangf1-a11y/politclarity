@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -12,6 +12,7 @@ import { PositionBadge } from '@/components/PositionBadge';
 import { DeepDiveSection } from '@/components/DeepDiveSection';
 import { politicianDeepDive } from '@/data/vertiefen';
 import { TransparencyFooter } from '@/components/TransparencyFooter';
+import { fetchPoliticianProfile, BackendPoliticianProfile } from '@/data/dataService';
 
 const VOTE_LABEL: Record<'ja' | 'nein' | 'enthaltung' | 'nicht-da', string> = {
   ja: 'Ja',
@@ -28,11 +29,51 @@ export default function PoliticianDetailScreen() {
   const p = politicians[id || ''];
   const [bioOpen, setBioOpen] = useState(false);
   const [quellenOpen, setQuellenOpen] = useState(false);
+  const [dynamic, setDynamic] = useState<BackendPoliticianProfile | null>(null);
+  const [dynLoading, setDynLoading] = useState(false);
+  const [dynError, setDynError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (p) return; // statisches Profil vorhanden — kein Backend nötig
+    if (!id) return;
+    setDynLoading(true);
+    setDynError(null);
+    fetchPoliticianProfile(id)
+      .then((profile) => {
+        if (profile) setDynamic(profile);
+        else setDynError('Profil nicht im Backend gefunden.');
+      })
+      .catch((e) => setDynError(e?.message || 'Fehler beim Laden'))
+      .finally(() => setDynLoading(false));
+  }, [id, p]);
+
+  if (!p && dynLoading) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
+        <View style={{ padding: 32, alignItems: 'center' }}>
+          <ActivityIndicator color={colors.textSecondary} />
+          <Text style={{ marginTop: 12, color: colors.textTertiary, fontSize: 12 }}>Profil wird geladen…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!p && dynamic) {
+    return <DynamicPoliticianView profile={dynamic} onBack={() => router.back()} />;
+  }
 
   if (!p) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <Text style={{ padding: 20, color: colors.textPrimary }}>Politiker:in nicht gefunden.</Text>
+        <View style={{ padding: 20 }}>
+          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
+            <Icon name="back" color={colors.textSecondary} size={18} />
+            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
+          </Pressable>
+          <Text style={{ marginTop: 20, color: colors.textPrimary, fontSize: 14 }}>
+            Politiker:in nicht gefunden.{dynError ? `\n\n${dynError}` : ''}
+          </Text>
+        </View>
       </SafeAreaView>
     );
   }
@@ -353,6 +394,83 @@ export default function PoliticianDetailScreen() {
             ))}
           </View>
         ) : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// ============================================================
+// Dynamisches Politiker:innen-Profil (aus abgeordnetenwatch + LLM)
+// ============================================================
+function DynamicPoliticianView({ profile, onBack }: { profile: BackendPoliticianProfile; onBack: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Pressable style={styles.backBtn} onPress={onBack} hitSlop={10} accessibilityRole="button">
+            <Icon name="back" color={colors.textSecondary} size={18} />
+            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.heroRow}>
+          <Avatar initials={profile.initials} tint={profile.tint as any} size={80} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.name, { color: colors.textPrimary }]}>{profile.fullName}</Text>
+            <Text style={[styles.role, { color: colors.textSecondary }]}>{profile.role}</Text>
+            {profile.constituency ? (
+              <Text style={[styles.partyLink, { color: colors.textTertiary }]}>Wahlkreis: {profile.constituency}</Text>
+            ) : null}
+          </View>
+        </View>
+
+        <Text style={[styles.lede, { color: colors.textPrimary }]}>{profile.longDescription}</Text>
+
+        {profile.schwerpunkte.length > 0 ? (
+          <>
+            <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>SCHWERPUNKTE</Text>
+            <View style={styles.chips}>
+              {profile.schwerpunkte.map((s) => (
+                <View key={s} style={[styles.chip, { backgroundColor: colors.bgSecondary, borderColor: colors.borderTertiary }]}>
+                  <Text style={[styles.chipText, { color: colors.textPrimary }]}>{s}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>WERDEGANG</Text>
+        <View style={[styles.kvCard, { backgroundColor: colors.bgSecondary }]}>
+          <Text style={[styles.kvLine, { color: colors.textPrimary }]}>Geboren: {profile.bio.born}</Text>
+          <Text style={[styles.kvSub, { color: colors.textSecondary }]}>In der Politik: {profile.bio.inPoliticsSince}</Text>
+          {profile.bio.education ? <Text style={[styles.kvSub, { color: colors.textSecondary }]}>Ausbildung: {profile.bio.education}</Text> : null}
+          {profile.bio.background ? <Text style={[styles.kvSub, { color: colors.textSecondary, marginTop: 4 }]}>{profile.bio.background}</Text> : null}
+        </View>
+
+        <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>QUELLE</Text>
+        <Pressable
+          onPress={() => Linking.openURL(profile.source.url).catch(() => {})}
+          style={[styles.contactCard, { borderColor: colors.borderTertiary }]}
+        >
+          <Text style={[styles.contactLine, { color: colors.textInfo }]}>{profile.source.name}</Text>
+          <Text style={[styles.contactLine, { color: colors.textTertiary, fontSize: 11 }]}>{profile.source.url}</Text>
+        </Pressable>
+
+        <View style={[styles.kvCard, { backgroundColor: colors.bgSecondary, marginTop: 16 }]}>
+          <Text style={[styles.sectionTag, { color: colors.textTertiary, marginTop: 0 }]}>
+            HERKUNFT DIESES PROFILS
+          </Text>
+          <Text style={[styles.kvSub, { color: colors.textSecondary }]}>
+            Generierungs-Modus: {profile.provenance.mode === 'llm' ? 'LLM-erweitert (Anthropic)' : 'Basis (nur abgeordnetenwatch)'}
+          </Text>
+          <Text style={[styles.kvSub, { color: colors.textTertiary, marginTop: 4, fontStyle: 'italic' }]}>
+            {profile.provenance.note}
+          </Text>
+          <Text style={[styles.kvSub, { color: colors.textTertiary, marginTop: 4 }]}>
+            Generiert am: {new Date(profile.generatedISO).toLocaleString('de-DE')}
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

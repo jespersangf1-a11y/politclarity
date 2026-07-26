@@ -118,7 +118,20 @@ export function mapAwPolitician(p: AwPolitician) {
 
 import type { RssItem } from '../adapters/rssNews';
 
-function categoryToType(c: RssItem['category']): BackendTopic['type'] {
+function categoryToType(c: RssItem['category'], title: string): BackendTopic['type'] {
+  const t = title.toLowerCase();
+  // Personalien-Heuristik: Berufungen, Wahlen von Personen, Wechsel
+  if (/\b(ernennt|ernennung|berufung|berufen|amtsantritt|nachfolg|rücktritt|ruecktritt|wechsel|wehrbeauftragt|bundespräsiden|bundespraesiden|verfassungsricht|generalbundesanwalt|nominiert|nominierung|bestätigt im amt|bestaetigt im amt)\b/.test(t)) {
+    return 'personalien';
+  }
+  // Wahl-Heuristik: Wahltag, Volksentscheid, Verbotsverfahren
+  if (/\b(wahl|wahltag|volksentscheid|volksbegehren|wahlperiode|verbotsverfahren|wahlrecht|wahlkreis|landtagswahl|bundestagswahl|europawahl|wahlbeteiligung)\b/.test(t)) {
+    return 'wahlen';
+  }
+  // Reden-Heuristik: Regierungserklärungen, Statements
+  if (/\b(regierungserklärung|regierungserklaerung|generaldebatte|rede |ansprache|grundsatzrede|äußert sich|aeussert sich|verteidigt|kommentiert)\b/.test(t)) {
+    return 'reden';
+  }
   switch (c) {
     case 'urteile': return 'urteile';
     case 'reden': return 'reden';
@@ -144,7 +157,7 @@ export function mapRssToTopic(r: RssItem, idx: number): BackendTopic {
   const langSuffix = r.language === 'de' ? '' : ` · ${r.language.toUpperCase()}`;
   return {
     id: `rss-${idx}-${slugifyShort(r.title)}`,
-    type: categoryToType(r.category),
+    type: categoryToType(r.category, r.title),
     juris: r.source + langSuffix,
     title: r.title,
     statusSentence: r.description.slice(0, 200) + (r.description.length > 200 ? '…' : ''),

@@ -279,3 +279,21 @@ export async function safeFetch(
     return res;
   }
 }
+
+// Body-Größen-Cap für Text/JSON-Reads — spiegelt contentFetcher.ts.
+export const MAX_BODY_BYTES = 2_000_000; // 2 MB
+
+export async function readTextCapped(res: Response, maxBytes: number = MAX_BODY_BYTES): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return res.text();
+  let bytes = 0;
+  const chunks: Uint8Array[] = [];
+  while (bytes < maxBytes) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (value) { chunks.push(value); bytes += value.length; }
+  }
+  try { await reader.cancel(); } catch {}
+  const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  return new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+}

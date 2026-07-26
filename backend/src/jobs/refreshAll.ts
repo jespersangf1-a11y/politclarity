@@ -43,7 +43,7 @@ async function runRefreshAll(): Promise<RefreshResult> {
 
   try {
     const bverfg = await fetchBverfgFeed(8);
-    topics.push(...bverfg.map((b, i) => mapBverfgToTopic(b, i)));
+    topics.push(...bverfg.map((b) => mapBverfgToTopic(b)));
     console.log(`[refresh] BVerfG: ${bverfg.length} Items`);
   } catch (e: any) {
     errors.push(`BVerfG: ${e.message}`);
@@ -52,7 +52,7 @@ async function runRefreshAll(): Promise<RefreshResult> {
   // Aktuelle Politik-Nachrichten aus offenen RSS-Feeds (Tagesschau, Bundestag, Bundesregierung)
   try {
     const rss = await fetchAllRssNews(8);
-    topics.push(...rss.map((r, i) => mapRssToTopic(r, i)));
+    topics.push(...rss.map((r) => mapRssToTopic(r)));
     console.log(`[refresh] RSS: ${rss.length} Items`);
   } catch (e: any) {
     errors.push(`RSS: ${e.message}`);

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { DipVorgang } from '../adapters/bundestagDip';
 import type { BverfgItem } from '../adapters/bverfg';
 import type { AwPolitician } from '../adapters/abgeordnetenwatch';
@@ -33,8 +34,8 @@ export interface BackendTopic {
   dataGaps: { topic: string; description: string; attempt?: string }[];
 }
 
-function slugify(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
+function hash(input: string): string {
+  return crypto.createHash('sha1').update(input).digest('hex').slice(0, 12);
 }
 
 export function mapVorgangToTopic(v: DipVorgang): BackendTopic {
@@ -71,10 +72,10 @@ export function mapVorgangToTopic(v: DipVorgang): BackendTopic {
   };
 }
 
-export function mapBverfgToTopic(b: BverfgItem, idx: number): BackendTopic {
+export function mapBverfgToTopic(b: BverfgItem): BackendTopic {
   const nowISO = new Date().toISOString();
   return {
-    id: `bverfg-${idx}-${slugify(b.title).slice(0, 30)}`,
+    id: `bverfg-${hash(b.link)}`,
     type: 'urteile',
     juris: 'BVerfG',
     title: b.title,
@@ -144,11 +145,7 @@ function categoryToType(c: RssItem['category'], title: string): BackendTopic['ty
   }
 }
 
-function slugifyShort(s: string): string {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
-}
-
-export function mapRssToTopic(r: RssItem, idx: number): BackendTopic {
+export function mapRssToTopic(r: RssItem): BackendTopic {
   const nowISO = new Date().toISOString();
   const pubDate = (() => {
     try { return new Date(r.pubDate).toISOString(); } catch { return nowISO; }
@@ -156,7 +153,7 @@ export function mapRssToTopic(r: RssItem, idx: number): BackendTopic {
   // Sprache mit anzeigen bei nicht-deutschen Quellen, damit transparent
   const langSuffix = r.language === 'de' ? '' : ` · ${r.language.toUpperCase()}`;
   return {
-    id: `rss-${idx}-${slugifyShort(r.title)}`,
+    id: `rss-${hash(r.link)}`,
     type: categoryToType(r.category, r.title),
     juris: r.source + langSuffix,
     title: r.title,

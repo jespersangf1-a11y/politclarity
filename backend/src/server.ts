@@ -1,6 +1,7 @@
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import cron from 'node-cron';
+import rateLimit from 'express-rate-limit';
 import { cache } from './store/cache';
 import { refreshAll } from './jobs/refreshAll';
 import { analyzeMedia } from './services/mediaAnalysis';
@@ -12,174 +13,239 @@ import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
 const PORT = Number(process.env.PORT || 3030);
 const REFRESH_MINUTES = Number(process.env.REFRESH_MINUTES || 15);
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+// Gate für POST /api/v1/refresh: prüft das geteilte Secret im Header x-refresh-token.
+function requireRefreshToken(req: Request, res: Response, next: NextFunction) {
+  const expected = process.env.REFRESH_TOKEN;
+  if (!expected) {
+    console.warn('[refresh] REFRESH_TOKEN ist nicht gesetzt — Refresh wird abgelehnt');
+    return res.status(401).json({ error: 'Refresh nicht autorisiert', code: 'REFRESH_TOKEN_MISSING' });
+  }
+  if (req.get('x-refresh-token') !== expected) {
+    return res.status(401).json({ error: 'Refresh nicht autorisiert', code: 'REFRESH_UNAUTHORIZED' });
+  }
+  next();
+}
 
-// Health
-app.get('/api/v1/health', (_req, res) => {
-  const lr = cache.get<{ at: string; errors: string[] }>('lastRefresh');
-  res.json({
-    ok: true,
-    serverTime: new Date().toISOString(),
-    lastRefresh: lr?.data || null,
+export function createApp(): express.Express {
+  const app = express();
+
+  // CORS-Allowlist aus ALLOWED_ORIGINS (CSV, ohne Slash am Ende).
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const corsOptions: cors.CorsOptions = {
+    origin(origin, callback) {
+      // Anfragen ohne Origin (curl, native App, Server-zu-Server) sind erlaubt.
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      // Unbekannte Browser-Origin: keine CORS-Header setzen (Browser blockt).
+      return callback(null, false);
+    },
+  };
+  app.use(cors(corsOptions));
+  app.use(express.json());
+
+  // Blockt state-changing Requests aus fremden Browser-Origins serverseitig (403).
+  function requireAllowedOrigin(req: Request, res: Response, next: NextFunction) {
+    const origin = req.get('origin');
+    if (origin && !allowedOrigins.includes(origin)) {
+      return res.status(403).json({ error: 'Origin nicht erlaubt', code: 'ORIGIN_FORBIDDEN' });
+    }
+    next();
+  }
+
+  // Lockeres globales Limit für alle Lese-Endpunkte.
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Zu viele Anfragen', code: 'RATE_LIMITED' },
   });
-});
+  app.use('/api/v1', apiLimiter);
 
-// Topics
-app.get('/api/v1/topics', (_req, res) => {
-  const entry = cache.get<Record<string, any>>('topics');
-  res.json({
-    data: entry?.data ? Object.values(entry.data) : [],
-    updatedAt: entry?.updatedAt || null,
+  // Strenges Limit für teure/schreibende Endpunkte (8 pro 15 Min pro IP).
+  const strictLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Zu viele Anfragen', code: 'RATE_LIMITED' },
   });
-});
 
-app.get('/api/v1/topics/:id', (req, res) => {
-  const entry = cache.get<Record<string, any>>('topics');
-  const t = entry?.data?.[req.params.id];
-  if (!t) return res.status(404).json({ error: 'Topic nicht gefunden', id: req.params.id });
-  res.json({ data: t, updatedAt: entry?.updatedAt });
-});
-
-// Politiker:innen
-app.get('/api/v1/politicians', (_req, res) => {
-  const entry = cache.get<Record<string, any>>('politicians');
-  res.json({
-    data: entry?.data ? Object.values(entry.data) : [],
-    updatedAt: entry?.updatedAt || null,
-  });
-});
-
-app.get('/api/v1/politicians/:id', async (req, res) => {
-  // 1) Cache prüfen (kommt aus dem regulären Refresh-Job)
-  const entry = cache.get<Record<string, any>>('politicians');
-  const cached = entry?.data?.[req.params.id];
-  if (cached) return res.json({ data: cached, updatedAt: entry?.updatedAt });
-
-  // 2) Dynamisch aus abgeordnetenwatch + LLM bauen (Point B)
-  try {
-    const profile = await buildPoliticianProfile(req.params.id);
-    if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden', id: req.params.id });
-    // In Cache stecken, damit Folge-Requests schnell sind
-    const map = entry?.data || {};
-    map[profile.id] = profile;
-    cache.set('politicians', map);
-    res.json({ data: profile, updatedAt: new Date().toISOString() });
-  } catch (e: any) {
-    console.warn('[politicians/:id] dynamic profile failed:', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// Akteure (Parteien, Ministerien, Institutionen) — Point C
-app.get('/api/v1/actors', async (_req, res) => {
-  try {
-    const cached = cache.get<{ list: any[]; at: string }>('actors');
-    // Cache 30 Min gültig
-    if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 30 * 60_000) {
-      return res.json({ data: cached.data.list, updatedAt: cached.data.at });
-    }
-    const list = await buildActors();
-    const at = new Date().toISOString();
-    cache.set('actors', { list, at });
-    res.json({ data: list, updatedAt: at });
-  } catch (e: any) {
-    console.warn('[actors] failed:', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// Diskurse — Point D
-app.get('/api/v1/diskurse', async (_req, res) => {
-  try {
-    const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
-    // Cache 60 Min gültig — LLM-Calls sind teuer
-    if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 60 * 60_000) {
-      return res.json({ data: cached.data.list, updatedAt: cached.data.at });
-    }
-    const list = await buildDiskurse();
-    const at = new Date().toISOString();
-    cache.set('diskurse', { list, at });
-    res.json({ data: list, updatedAt: at });
-  } catch (e: any) {
-    console.warn('[diskurse] failed:', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.get('/api/v1/diskurse/:id', async (req, res) => {
-  try {
-    const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
-    let list = cached?.data?.list;
-    if (!list) {
-      list = await buildDiskurse();
-      cache.set('diskurse', { list, at: new Date().toISOString() });
-    }
-    const d = list.find((x) => x.id === req.params.id);
-    if (!d) return res.status(404).json({ error: 'Diskurs nicht gefunden', id: req.params.id });
-    res.json({ data: d, updatedAt: cached?.data?.at || new Date().toISOString() });
-  } catch (e: any) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// Manueller Refresh-Trigger
-app.post('/api/v1/refresh', async (_req, res) => {
-  try {
-    const r = await refreshAll();
-    res.json({ ok: true, ...r });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
-});
-
-// Initial-Refresh beim Start (asynchron, blockiert Server nicht)
-refreshAll().then((r) => {
-  console.log(`[boot] initial refresh: ${r.topics} topics, ${r.politicians} politicians`);
-}).catch((e) => console.warn('[boot] initial refresh failed:', e.message));
-
-// Cron-Job
-cron.schedule(`*/${REFRESH_MINUTES} * * * *`, async () => {
-  try {
-    const r = await refreshAll();
-    console.log(`[cron] refresh: ${r.topics} topics, ${r.politicians} politicians`);
-  } catch (e: any) {
-    console.warn('[cron] refresh failed:', e.message);
-  }
-});
-
-app.post('/api/v1/media/analyze', async (req, res) => {
-  try {
-    const { url, text, format, depth, focuses, userPrompt } = req.body || {};
-    if (!url && !text) {
-      return res.status(400).json({ error: 'url oder text muss angegeben werden' });
-    }
-    if (!format) {
-      return res.status(400).json({ error: 'format muss angegeben werden' });
-    }
-    const analysis = await analyzeMedia({
-      url, text, format, depth: depth || 'standard',
-      focuses: Array.isArray(focuses) ? focuses : [],
-      userPrompt,
+  // Health
+  app.get('/api/v1/health', (_req, res) => {
+    const lr = cache.get<{ at: string; errors: string[] }>('lastRefresh');
+    res.json({
+      ok: true,
+      serverTime: new Date().toISOString(),
+      lastRefresh: lr?.data || null,
     });
-    res.json({ data: analysis });
-  } catch (e: any) {
-    console.error('[analyze] error:', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-app.get('/api/v1/media/status', (_req, res) => {
-  res.json({
-    llmAvailable: isAnthropicAvailable(),
-    mode: isAnthropicAvailable() ? 'llm' : 'heuristic',
   });
-});
 
-app.listen(PORT, () => {
-  console.log(`POLITclarity backend läuft auf http://localhost:${PORT}`);
-  console.log(`Refresh-Intervall: alle ${REFRESH_MINUTES} Minuten`);
-  console.log(`Endpoints: /api/v1/health, /api/v1/topics(/:id), /api/v1/politicians(/:id), /api/v1/media/analyze, /api/v1/media/status`);
-  console.log(`LLM-Analyse: ${isAnthropicAvailable() ? 'aktiv (Anthropic)' : 'aus — heuristisch'}`);
-});
+  // Topics
+  app.get('/api/v1/topics', (_req, res) => {
+    const entry = cache.get<Record<string, any>>('topics');
+    res.json({
+      data: entry?.data ? Object.values(entry.data) : [],
+      updatedAt: entry?.updatedAt || null,
+    });
+  });
+
+  app.get('/api/v1/topics/:id', (req, res) => {
+    const entry = cache.get<Record<string, any>>('topics');
+    const t = entry?.data?.[req.params.id];
+    if (!t) return res.status(404).json({ error: 'Topic nicht gefunden', id: req.params.id });
+    res.json({ data: t, updatedAt: entry?.updatedAt });
+  });
+
+  // Politiker:innen
+  app.get('/api/v1/politicians', (_req, res) => {
+    const entry = cache.get<Record<string, any>>('politicians');
+    res.json({
+      data: entry?.data ? Object.values(entry.data) : [],
+      updatedAt: entry?.updatedAt || null,
+    });
+  });
+
+  app.get('/api/v1/politicians/:id', async (req, res) => {
+    // 1) Cache prüfen (kommt aus dem regulären Refresh-Job)
+    const entry = cache.get<Record<string, any>>('politicians');
+    const cached = entry?.data?.[req.params.id];
+    if (cached) return res.json({ data: cached, updatedAt: entry?.updatedAt });
+
+    // 2) Dynamisch aus abgeordnetenwatch + LLM bauen (Point B)
+    try {
+      const profile = await buildPoliticianProfile(req.params.id);
+      if (!profile) return res.status(404).json({ error: 'Profil nicht gefunden', id: req.params.id });
+      // In Cache stecken, damit Folge-Requests schnell sind
+      const map = entry?.data || {};
+      map[profile.id] = profile;
+      cache.set('politicians', map);
+      res.json({ data: profile, updatedAt: new Date().toISOString() });
+    } catch (e: any) {
+      console.warn('[politicians/:id] dynamic profile failed:', e.message);
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Akteure (Parteien, Ministerien, Institutionen) — Point C
+  app.get('/api/v1/actors', async (_req, res) => {
+    try {
+      const cached = cache.get<{ list: any[]; at: string }>('actors');
+      // Cache 30 Min gültig
+      if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 30 * 60_000) {
+        return res.json({ data: cached.data.list, updatedAt: cached.data.at });
+      }
+      const list = await buildActors();
+      const at = new Date().toISOString();
+      cache.set('actors', { list, at });
+      res.json({ data: list, updatedAt: at });
+    } catch (e: any) {
+      console.warn('[actors] failed:', e.message);
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Diskurse — Point D
+  app.get('/api/v1/diskurse', async (_req, res) => {
+    try {
+      const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
+      // Cache 60 Min gültig — LLM-Calls sind teuer
+      if (cached?.data && Date.now() - new Date(cached.data.at).getTime() < 60 * 60_000) {
+        return res.json({ data: cached.data.list, updatedAt: cached.data.at });
+      }
+      const list = await buildDiskurse();
+      const at = new Date().toISOString();
+      cache.set('diskurse', { list, at });
+      res.json({ data: list, updatedAt: at });
+    } catch (e: any) {
+      console.warn('[diskurse] failed:', e.message);
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get('/api/v1/diskurse/:id', async (req, res) => {
+    try {
+      const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
+      let list = cached?.data?.list;
+      if (!list) {
+        list = await buildDiskurse();
+        cache.set('diskurse', { list, at: new Date().toISOString() });
+      }
+      const d = list.find((x) => x.id === req.params.id);
+      if (!d) return res.status(404).json({ error: 'Diskurs nicht gefunden', id: req.params.id });
+      res.json({ data: d, updatedAt: cached?.data?.at || new Date().toISOString() });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // Manueller Refresh-Trigger — Origin-Check, striktes Limit, Token-Auth.
+  app.post('/api/v1/refresh', requireAllowedOrigin, strictLimiter, requireRefreshToken, async (_req, res) => {
+    try {
+      const r = await refreshAll();
+      res.json({ ok: true, ...r });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+
+  // Medien-Analyse — Origin-Check + striktes Limit (teurer LLM-Call).
+  app.post('/api/v1/media/analyze', requireAllowedOrigin, strictLimiter, async (req, res) => {
+    try {
+      const { url, text, format, depth, focuses, userPrompt } = req.body || {};
+      if (!url && !text) {
+        return res.status(400).json({ error: 'url oder text muss angegeben werden' });
+      }
+      if (!format) {
+        return res.status(400).json({ error: 'format muss angegeben werden' });
+      }
+      const analysis = await analyzeMedia({
+        url, text, format, depth: depth || 'standard',
+        focuses: Array.isArray(focuses) ? focuses : [],
+        userPrompt,
+      });
+      res.json({ data: analysis });
+    } catch (e: any) {
+      console.error('[analyze] error:', e.message);
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.get('/api/v1/media/status', (_req, res) => {
+    res.json({
+      llmAvailable: isAnthropicAvailable(),
+      mode: isAnthropicAvailable() ? 'llm' : 'heuristic',
+    });
+  });
+
+  return app;
+}
+
+if (require.main === module) {
+  const app = createApp();
+
+  // Initial-Refresh beim Start (asynchron, blockiert Server nicht)
+  refreshAll().then((r) => {
+    console.log(`[boot] initial refresh: ${r.topics} topics, ${r.politicians} politicians`);
+  }).catch((e) => console.warn('[boot] initial refresh failed:', e.message));
+
+  // Cron-Job
+  cron.schedule(`*/${REFRESH_MINUTES} * * * *`, async () => {
+    try {
+      const r = await refreshAll();
+      console.log(`[cron] refresh: ${r.topics} topics, ${r.politicians} politicians`);
+    } catch (e: any) {
+      console.warn('[cron] refresh failed:', e.message);
+    }
+  });
+
+  app.listen(PORT, () => {
+    console.log(`POLITclarity backend läuft auf http://localhost:${PORT}`);
+    console.log(`Refresh-Intervall: alle ${REFRESH_MINUTES} Minuten`);
+    console.log(`Endpoints: /api/v1/health, /api/v1/topics(/:id), /api/v1/politicians(/:id), /api/v1/media/analyze, /api/v1/media/status`);
+    console.log(`LLM-Analyse: ${isAnthropicAvailable() ? 'aktiv (Anthropic)' : 'aus — heuristisch'}`);
+  });
+}

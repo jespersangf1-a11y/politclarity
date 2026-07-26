@@ -5,6 +5,12 @@ import { fetchAllRssNews } from '../adapters/rssNews';
 import { cache } from '../store/cache';
 import { mapAwPolitician, mapBverfgToTopic, mapVorgangToTopic, mapRssToTopic, BackendTopic } from '../store/mappers';
 
+// Guten Cache nie mit {} plaetten, wenn ALLE Quellen fehlgeschlagen sind.
+// Schreiben ist nur ok, wenn wir echte Topics haben ODER der Lauf sauber war.
+export function shouldCommitTopics(topicsLength: number, errorsLength: number): boolean {
+  return topicsLength > 0 || errorsLength === 0;
+}
+
 export async function refreshAll(): Promise<{ topics: number; politicians: number; errors: string[] }> {
   const errors: string[] = [];
   const topics: BackendTopic[] = [];
@@ -36,7 +42,11 @@ export async function refreshAll(): Promise<{ topics: number; politicians: numbe
 
   const topicMap: Record<string, BackendTopic> = {};
   topics.forEach((t) => { topicMap[t.id] = t; });
-  cache.set('topics', topicMap);
+  if (shouldCommitTopics(topics.length, errors.length)) {
+    cache.set('topics', topicMap);
+  } else {
+    console.warn('[refresh] Topics-Write uebersprungen — Totalausfall, alter Cache bleibt erhalten');
+  }
 
   let politicianCount = 0;
   try {

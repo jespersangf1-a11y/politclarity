@@ -1,4 +1,4 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { ErrorRequestHandler, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import cron from 'node-cron';
 import rateLimit from 'express-rate-limit';
@@ -11,6 +11,7 @@ import { readCachedPolitician, storePoliticianProfile } from './store/politician
 import { buildActors } from './services/actorsAggregation';
 import { buildDiskurse, DiskursCluster } from './services/diskursAggregation';
 import { clampPort, clampRefreshMinutes } from './config';
+import { SsrfError } from './adapters/safeFetch';
 
 const PORT = clampPort(process.env.PORT);
 const REFRESH_MINUTES = clampRefreshMinutes(process.env.REFRESH_MINUTES);
@@ -27,6 +28,42 @@ function requireRefreshToken(req: Request, res: Response, next: NextFunction) {
   }
   next();
 }
+
+// Duck-typing statt `instanceof ZodError`: zod-Fehler werden ausschließlich anhand von
+// Name+Shape erkannt, damit die Prüfung auch über Modul-/Bundle-Grenzen hinweg stabil bleibt.
+function isZodError(err: any): boolean {
+  return err?.name === 'ZodError' && Array.isArray(err?.issues);
+}
+
+// Ermittelt den HTTP-Status für die zentrale Fehler-Middleware:
+// - SsrfError (Task 3, safeFetch/contentFetcher) -> 400, NIE 500 (kein Server-Fehler,
+//   sondern eine vom Client angeforderte, geblockte Ziel-URL).
+// - zod-Validierungsfehler -> 400.
+// - alles mit einem numerischen err.status/err.statusCode (u.a. express.json()-
+//   Body-Parser-Fehler: 413 entity.too.large, 400 entity.parse.failed) -> dieser Code.
+// - sonst -> 500.
+function resolveErrorStatus(err: any): number {
+  if (err instanceof SsrfError) return 400;
+  if (isZodError(err)) return 400;
+  const numeric = err?.status ?? err?.statusCode;
+  if (typeof numeric === 'number' && Number.isFinite(numeric)) return numeric;
+  return 500;
+}
+
+// Zentrale Fehler-Middleware (B5) — MUSS als letzte Middleware registriert werden. Fängt
+// sowohl geworfene Route-Fehler (via next(e)) als auch express.json()-Fehler und antwortet
+// IMMER mit einer generischen JSON-Hülle. Details (inkl. Stacktrace) werden ausschließlich
+// serverseitig geloggt — niemals Upstream-Nachrichten, Stacktraces oder SDK-Interna an den
+// Client durchreichen.
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  const status = resolveErrorStatus(err);
+  console.error(
+    `[error] ${req.method} ${req.originalUrl} -> ${status}:`,
+    err?.stack || err?.message || err,
+  );
+  if (res.headersSent) return next(err);
+  res.status(status).json({ error: 'Interner Fehler', code: err?.code });
+};
 
 export function createApp(): express.Express {
   const app = express();
@@ -111,7 +148,7 @@ export function createApp(): express.Express {
     });
   });
 
-  app.get('/api/v1/politicians/:id', async (req, res) => {
+  app.get('/api/v1/politicians/:id', async (req, res, next) => {
     const id = req.params.id;
     // 1) Cache pruefen — angereicherte Profile UND Bulk-Liste aus dem Refresh-Job
     const hit = readCachedPolitician(id);
@@ -125,14 +162,13 @@ export function createApp(): express.Express {
       // gelesen -> refreshAll ueberschreibt es nie, kein Lost-Update mit dem Cron.
       storePoliticianProfile(profile);
       res.json({ data: profile, updatedAt: new Date().toISOString() });
-    } catch (e: any) {
-      console.warn('[politicians/:id] dynamic profile failed:', e.message);
-      res.status(500).json({ error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
   // Akteure (Parteien, Ministerien, Institutionen) — Point C
-  app.get('/api/v1/actors', async (_req, res) => {
+  app.get('/api/v1/actors', async (_req, res, next) => {
     try {
       const cached = cache.get<{ list: any[]; at: string }>('actors');
       // Cache 30 Min gültig
@@ -143,14 +179,13 @@ export function createApp(): express.Express {
       const at = new Date().toISOString();
       cache.set('actors', { list, at });
       res.json({ data: list, updatedAt: at });
-    } catch (e: any) {
-      console.warn('[actors] failed:', e.message);
-      res.status(500).json({ error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
   // Diskurse — Point D
-  app.get('/api/v1/diskurse', async (_req, res) => {
+  app.get('/api/v1/diskurse', async (_req, res, next) => {
     try {
       const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
       // Cache 60 Min gültig — LLM-Calls sind teuer
@@ -161,13 +196,12 @@ export function createApp(): express.Express {
       const at = new Date().toISOString();
       cache.set('diskurse', { list, at });
       res.json({ data: list, updatedAt: at });
-    } catch (e: any) {
-      console.warn('[diskurse] failed:', e.message);
-      res.status(500).json({ error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
-  app.get('/api/v1/diskurse/:id', async (req, res) => {
+  app.get('/api/v1/diskurse/:id', async (req, res, next) => {
     try {
       const cached = cache.get<{ list: DiskursCluster[]; at: string }>('diskurse');
       let list = cached?.data?.list;
@@ -178,23 +212,23 @@ export function createApp(): express.Express {
       const d = list.find((x) => x.id === req.params.id);
       if (!d) return res.status(404).json({ error: 'Diskurs nicht gefunden', id: req.params.id });
       res.json({ data: d, updatedAt: cached?.data?.at || new Date().toISOString() });
-    } catch (e: any) {
-      res.status(500).json({ error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
   // Manueller Refresh-Trigger — Origin-Check, striktes Limit, Token-Auth.
-  app.post('/api/v1/refresh', requireAllowedOrigin, strictLimiter, requireRefreshToken, async (_req, res) => {
+  app.post('/api/v1/refresh', requireAllowedOrigin, strictLimiter, requireRefreshToken, async (_req, res, next) => {
     try {
       const r = await refreshAll();
       res.json({ ok: true, ...r });
-    } catch (e: any) {
-      res.status(500).json({ ok: false, error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
   // Medien-Analyse — Origin-Check + striktes Limit (teurer LLM-Call).
-  app.post('/api/v1/media/analyze', requireAllowedOrigin, strictLimiter, async (req, res) => {
+  app.post('/api/v1/media/analyze', requireAllowedOrigin, strictLimiter, async (req, res, next) => {
     try {
       const { url, text, format, depth, focuses, userPrompt } = req.body || {};
       if (!url && !text) {
@@ -221,9 +255,8 @@ export function createApp(): express.Express {
         userPrompt,
       });
       res.json({ data: analysis });
-    } catch (e: any) {
-      console.error('[analyze] error:', e.message);
-      res.status(500).json({ error: e.message });
+    } catch (e) {
+      next(e);
     }
   });
 
@@ -233,6 +266,10 @@ export function createApp(): express.Express {
       mode: isAnthropicAvailable() ? 'llm' : 'heuristic',
     });
   });
+
+  // Zentrale Fehler-Middleware — MUSS als letzte Middleware registriert werden, damit sie
+  // sowohl next(e) aus allen Routen oben als auch express.json()-Body-Parser-Fehler fängt.
+  app.use(errorHandler);
 
   return app;
 }

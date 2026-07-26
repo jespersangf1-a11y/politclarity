@@ -4,7 +4,7 @@ import cron from 'node-cron';
 import rateLimit from 'express-rate-limit';
 import { cache } from './store/cache';
 import { refreshAll } from './jobs/refreshAll';
-import { analyzeMedia } from './services/mediaAnalysis';
+import { analyzeMedia, MEDIA_FORMATS, DEPTHS, FOCUS_KEYS } from './services/mediaAnalysis';
 import { isAnthropicAvailable } from './adapters/anthropic';
 import { buildPoliticianProfile } from './services/politicianProfile';
 import { readCachedPolitician, storePoliticianProfile } from './store/politicianCache';
@@ -200,12 +200,24 @@ export function createApp(): express.Express {
       if (!url && !text) {
         return res.status(400).json({ error: 'url oder text muss angegeben werden' });
       }
-      if (!format) {
-        return res.status(400).json({ error: 'format muss angegeben werden' });
+      if (!MEDIA_FORMATS.includes(format)) {
+        return res.status(400).json({ error: `format muss einer von: ${MEDIA_FORMATS.join(', ')}` });
+      }
+      const effectiveDepth = depth ?? 'standard';
+      if (!DEPTHS.includes(effectiveDepth)) {
+        return res.status(400).json({ error: `depth muss einer von: ${DEPTHS.join(', ')}` });
+      }
+      const focusArr: unknown[] = Array.isArray(focuses) ? focuses : [];
+      const badFocus = focusArr.find((f) => !FOCUS_KEYS.includes(f as any));
+      if (badFocus !== undefined) {
+        return res.status(400).json({ error: `Ungültiger Fokus: ${String(badFocus)}. Erlaubt: ${FOCUS_KEYS.join(', ')}` });
+      }
+      if (userPrompt !== undefined && typeof userPrompt !== 'string') {
+        return res.status(400).json({ error: 'userPrompt muss ein String sein' });
       }
       const analysis = await analyzeMedia({
-        url, text, format, depth: depth || 'standard',
-        focuses: Array.isArray(focuses) ? focuses : [],
+        url, text, format, depth: effectiveDepth,
+        focuses: focusArr as string[],
         userPrompt,
       });
       res.json({ data: analysis });

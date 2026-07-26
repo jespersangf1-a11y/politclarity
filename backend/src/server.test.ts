@@ -60,3 +60,36 @@ test('GET /api/v1/health: CORS-Header nur für erlaubte Origin', async () => {
     .set('Origin', 'https://evil.example.com');
   assert.strictEqual(foreign.headers['access-control-allow-origin'], undefined);
 });
+
+test('POST /api/v1/media/analyze rejects an invalid format with 400', async () => {
+  const app = createApp();
+  const res = await request(app)
+    .post('/api/v1/media/analyze')
+    .send({ text: 'Irgendein Text zur Analyse.', format: 'nicht-existent', depth: 'standard', focuses: [] });
+  assert.strictEqual(res.status, 400);
+  assert.strictEqual(typeof res.body.error, 'string');
+});
+
+test('POST /api/v1/media/analyze rejects an invalid focus with 400', async () => {
+  const app = createApp();
+  const res = await request(app)
+    .post('/api/v1/media/analyze')
+    .send({ text: 'Text.', format: 'artikel', depth: 'standard', focuses: ['summary', 'evil-focus'] });
+  assert.strictEqual(res.status, 400);
+});
+
+test('POST /api/v1/media/analyze rejects an invalid depth with 400', async () => {
+  const app = createApp();
+  const res = await request(app)
+    .post('/api/v1/media/analyze')
+    .send({ text: 'Text.', format: 'artikel', depth: 'ultra-deep', focuses: [] });
+  assert.strictEqual(res.status, 400);
+});
+
+test('POST /api/v1/media/analyze rejects missing url and text with 400', async () => {
+  const app = createApp();
+  const res = await request(app)
+    .post('/api/v1/media/analyze')
+    .send({ format: 'artikel', depth: 'standard', focuses: [] });
+  assert.strictEqual(res.status, 400);
+});

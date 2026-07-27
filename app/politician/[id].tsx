@@ -6,8 +6,9 @@ import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { politicians } from '@/data/politicians';
-import { topics } from '@/data/topics';
-import { actors } from '@/data/actors';
+import { useLiveActors } from '@/hooks/useLiveActors';
+import { useLiveDataStore } from '@/store/liveDataStore';
+import { resolvePartyActorId } from '@/data/crossLinks';
 import { PositionBadge } from '@/components/PositionBadge';
 import { DeepDiveSection } from '@/components/DeepDiveSection';
 import { politicianDeepDive } from '@/data/vertiefen';
@@ -25,6 +26,8 @@ export default function PoliticianDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const router = useRouter();
+  const { actors: liveActors } = useLiveActors();
+  const liveTopicsMap = useLiveDataStore((s) => s.topics);
 
   const p = politicians[id || ''];
   const [bioOpen, setBioOpen] = useState(false);
@@ -97,6 +100,8 @@ export default function PoliticianDetailScreen() {
     return colors.textTertiary;
   };
 
+  const partyActorId = p.partyId ? resolvePartyActorId(p.partyId, liveActors) : undefined;
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -115,8 +120,8 @@ export default function PoliticianDetailScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.name, { color: colors.textPrimary }]}>{p.fullName}</Text>
             <Text style={[styles.role, { color: colors.textSecondary }]}>{p.role}</Text>
-            {p.partyId ? (
-              <Pressable onPress={() => router.push(`/actor/${p.partyId}`)} hitSlop={6}>
+            {p.partyId && partyActorId ? (
+              <Pressable onPress={() => router.push(`/actor/${partyActorId}`)} hitSlop={6}>
                 <Text style={[styles.partyLink, { color: colors.textInfo }]}>Fraktion: {p.partyLabel} ›</Text>
               </Pressable>
             ) : null}
@@ -146,28 +151,32 @@ export default function PoliticianDetailScreen() {
         {p.positions.length > 0 ? (
           <>
             <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>POSITIONEN ZU AKTUELLEN VORHABEN</Text>
-            {p.positions.map((pos, i) => (
-              <Pressable
-                key={i}
-                onPress={() => topics[pos.topicId] && router.push(`/topic/${pos.topicId}`)}
-                style={({ pressed }) => [
-                  styles.posCard,
-                  {
-                    backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary,
-                    borderColor: colors.borderTertiary,
-                  },
-                ]}
-              >
-                <View style={styles.posHead}>
-                  <Text style={[styles.posTopic, { color: colors.textPrimary }]}>{pos.topicTitle} ›</Text>
-                  <PositionBadge stance={pos.stance} />
-                </View>
-                <Text style={[styles.posText, { color: colors.textSecondary }]}>{pos.position}</Text>
-                {pos.evolution ? (
-                  <Text style={[styles.posEvol, { color: colors.textTertiary }]}>Entwicklung: {pos.evolution}</Text>
-                ) : null}
-              </Pressable>
-            ))}
+            {p.positions.map((pos, i) => {
+              const linked = !!liveTopicsMap[pos.topicId];
+              return (
+                <Pressable
+                  key={i}
+                  onPress={() => linked && router.push(`/topic/${pos.topicId}`)}
+                  disabled={!linked}
+                  style={({ pressed }) => [
+                    styles.posCard,
+                    {
+                      backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary,
+                      borderColor: colors.borderTertiary,
+                    },
+                  ]}
+                >
+                  <View style={styles.posHead}>
+                    <Text style={[styles.posTopic, { color: colors.textPrimary }]}>{pos.topicTitle}{linked ? ' ›' : ''}</Text>
+                    <PositionBadge stance={pos.stance} />
+                  </View>
+                  <Text style={[styles.posText, { color: colors.textSecondary }]}>{pos.position}</Text>
+                  {pos.evolution ? (
+                    <Text style={[styles.posEvol, { color: colors.textTertiary }]}>Entwicklung: {pos.evolution}</Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </>
         ) : null}
 
@@ -190,8 +199,8 @@ export default function PoliticianDetailScreen() {
               {p.recentVotes.map((v, i) => (
                 <Pressable
                   key={i}
-                  onPress={() => v.topicId && topics[v.topicId] && router.push(`/topic/${v.topicId}`)}
-                  disabled={!v.topicId || !topics[v.topicId || '']}
+                  onPress={() => v.topicId && liveTopicsMap[v.topicId] && router.push(`/topic/${v.topicId}`)}
+                  disabled={!v.topicId || !liveTopicsMap[v.topicId || '']}
                   style={({ pressed }) => [
                     styles.voteRow,
                     {

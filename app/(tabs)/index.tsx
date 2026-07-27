@@ -18,7 +18,6 @@ import { TileWahl } from '@/components/tiles/TileWahl';
 import { TileInternationalHero } from '@/components/tiles/TileInternationalHero';
 import { Avatar } from '@/components/Avatar';
 import { Icon, IconName } from '@/components/Icon';
-import { HeuteAktivPin } from '@/components/HeuteAktivPin';
 import { FilterChips, FilterOption } from '@/components/FilterChips';
 import { LiveBanner } from '@/components/LiveBanner';
 import { DiskursPin } from '@/components/DiskursPin';
@@ -77,11 +76,6 @@ export default function OverviewScreen() {
     if (diff < 60) return `${today} · vor ${diff} Min aktualisiert`;
     return `${today} · vor ${Math.round(diff / 60)} h aktualisiert`;
   }, [today, refreshedAt]);
-
-  const heuteAktiv = useMemo(
-    () => Object.values(topics).filter((t: Topic) => t.activity === 'active').slice(0, 5).map((t) => t.id),
-    []
-  );
 
   const liveTopicsMap = useLiveDataStore((s) => s.topics);
   const focusThemen = useFocusStore((s) => s.themen);

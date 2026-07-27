@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDiskurse, fetchDiskurs, BackendDiskurs } from '@/data/dataService';
 import { createModuleCache } from './moduleCache';
-import { createRequestGuard } from '@/store/liveFetchGuards';
 
 interface ListState {
   diskurse: BackendDiskurs[];
@@ -11,11 +10,6 @@ interface ListState {
 }
 
 const diskurseListCache = createModuleCache<BackendDiskurs[]>();
-// Modul-globaler Request-Guard: "latest-wins" — seit refresh() load() mehrfach
-// pro Hook-Lebensdauer auslösen kann, darf eine spät auflösende (überholte)
-// Antwort weder den Cache neu als "frisch" markieren noch den State/Loading-
-// Flag überschreiben (A4 Review-Fix).
-const guard = createRequestGuard();
 const TTL = 10 * 60_000;
 
 export function useLiveDiskurse(): ListState {
@@ -32,21 +26,29 @@ export function useLiveDiskurse(): ListState {
     return () => { mountedRef.current = false; };
   }, []);
 
+  // Pro-Instanz-Generation-Guard: "latest-wins" — seit refresh() load() mehrfach
+  // pro Hook-Lebensdauer auslösen kann, darf eine spät auflösende (überholte)
+  // Antwort weder den Cache neu als "frisch" markieren noch den State/Loading-
+  // Flag überschreiben (A4 Review-Fix). Anders als ein modul-globaler Guard ist
+  // dies PRO HOOK-INSTANZ, damit eine gleichzeitig gemountete zweite Instanz
+  // diese Instanz nicht invalidieren kann (I1 Review-Fix).
+  const genRef = useRef(0);
+
   const load = useCallback(async () => {
-    const token = guard.next('diskurse');
+    const myGen = ++genRef.current;
     setLoading(true);
     try {
       const r = await fetchDiskurse();
-      if (!mountedRef.current || !guard.isCurrent('diskurse', token)) return;
+      if (!mountedRef.current || myGen !== genRef.current) return;
       diskurseListCache.write(r);
       setList(r);
       setError(null);
     } catch (e: any) {
-      if (mountedRef.current && guard.isCurrent('diskurse', token)) {
+      if (mountedRef.current && myGen === genRef.current) {
         setError(e?.message || 'Fehler beim Laden');
       }
     } finally {
-      if (mountedRef.current && guard.isCurrent('diskurse', token)) setLoading(false);
+      if (mountedRef.current && myGen === genRef.current) setLoading(false);
     }
   }, []);
 

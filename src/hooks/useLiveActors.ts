@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchActors, BackendActor } from '@/data/dataService';
 import { createModuleCache } from './moduleCache';
-import { createRequestGuard } from '@/store/liveFetchGuards';
 
 interface State {
   actors: BackendActor[];
@@ -12,11 +11,6 @@ interface State {
 
 // Modul-globaler Cache, damit wir nicht bei jedem Mount neu fetchen
 const actorsCache = createModuleCache<BackendActor[]>();
-// Modul-globaler Request-Guard: "latest-wins" — seit refresh() load() mehrfach
-// pro Hook-Lebensdauer auslösen kann, darf eine spät auflösende (überholte)
-// Antwort weder den Cache neu als "frisch" markieren noch den State/Loading-
-// Flag überschreiben (A4 Review-Fix).
-const guard = createRequestGuard();
 const TTL_MS = 5 * 60_000;
 
 export function useLiveActors(): State {
@@ -33,21 +27,29 @@ export function useLiveActors(): State {
     return () => { mountedRef.current = false; };
   }, []);
 
+  // Pro-Instanz-Generation-Guard: "latest-wins" — seit refresh() load() mehrfach
+  // pro Hook-Lebensdauer auslösen kann, darf eine spät auflösende (überholte)
+  // Antwort weder den Cache neu als "frisch" markieren noch den State/Loading-
+  // Flag überschreiben (A4 Review-Fix). Anders als ein modul-globaler Guard ist
+  // dies PRO HOOK-INSTANZ, damit eine gleichzeitig gemountete zweite Instanz
+  // (z.B. Detail-Screen) diese Instanz nicht invalidieren kann (I1 Review-Fix).
+  const genRef = useRef(0);
+
   const load = useCallback(async () => {
-    const token = guard.next('actors');
+    const myGen = ++genRef.current;
     setLoading(true);
     try {
       const list = await fetchActors();
-      if (!mountedRef.current || !guard.isCurrent('actors', token)) return;
+      if (!mountedRef.current || myGen !== genRef.current) return;
       actorsCache.write(list);
       setActors(list);
       setError(null);
     } catch (e: any) {
-      if (mountedRef.current && guard.isCurrent('actors', token)) {
+      if (mountedRef.current && myGen === genRef.current) {
         setError(e?.message || 'Akteure konnten nicht geladen werden');
       }
     } finally {
-      if (mountedRef.current && guard.isCurrent('actors', token)) setLoading(false);
+      if (mountedRef.current && myGen === genRef.current) setLoading(false);
     }
   }, []);
 

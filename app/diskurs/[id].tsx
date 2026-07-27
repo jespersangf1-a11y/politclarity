@@ -9,9 +9,9 @@ import { DeepDiveSection } from '@/components/DeepDiveSection';
 import { diskursDeepDive } from '@/data/vertiefen';
 import { TransparencyFooter } from '@/components/TransparencyFooter';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
-import { topics } from '@/data/topics';
 import { politicians } from '@/data/politicians';
 import { useLiveDiskurs } from '@/hooks/useLiveDiskurse';
+import { useLiveDataStore } from '@/store/liveDataStore';
 
 const STATUS_COLOR_KEY: Record<'bestätigt' | 'bestritten' | 'teilweise' | 'unbelegt', 'teal' | 'coral' | 'amber' | 'tertiary'> = {
   'bestätigt': 'teal',
@@ -24,6 +24,7 @@ export default function DiskursDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const router = useRouter();
+  const liveTopicsMap = useLiveDataStore((s) => s.topics);
 
   const d = diskurse[id || ''];
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -375,36 +376,39 @@ export default function DiskursDetailScreen() {
           </>
         ) : null}
 
-        {d.verbundeneTopics && d.verbundeneTopics.length > 0 ? (
-          <>
-            <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>VERBUNDENE FORMALE VORHABEN</Text>
-            <View style={styles.topicLinks}>
-              {d.verbundeneTopics.map((tid) => {
-                const t = topics[tid];
-                if (!t) return null;
-                return (
-                  <Pressable
-                    key={tid}
-                    onPress={() => router.push(`/topic/${tid}`)}
-                    style={({ pressed }) => [
-                      styles.topicLinkCard,
-                      {
-                        backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary,
-                        borderColor: colors.borderTertiary,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.topicLinkJuris, { color: colors.textTertiary }]}>{t.juris}</Text>
-                    <Text style={[styles.topicLinkTitle, { color: colors.textPrimary }]}>{t.title} ›</Text>
-                    <Text style={[styles.topicLinkStatus, { color: colors.textSecondary }]} numberOfLines={2}>
-                      {t.statusSentence.split('.')[0]}.
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        ) : null}
+        {(() => {
+          const linkedIds = (d.verbundeneTopics || []).filter((tid) => liveTopicsMap[tid]);
+          if (linkedIds.length === 0) return null;
+          return (
+            <>
+              <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>VERBUNDENE FORMALE VORHABEN</Text>
+              <View style={styles.topicLinks}>
+                {linkedIds.map((tid) => {
+                  const t = liveTopicsMap[tid];
+                  return (
+                    <Pressable
+                      key={tid}
+                      onPress={() => router.push(`/topic/${tid}`)}
+                      style={({ pressed }) => [
+                        styles.topicLinkCard,
+                        {
+                          backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary,
+                          borderColor: colors.borderTertiary,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.topicLinkJuris, { color: colors.textTertiary }]}>{t.juris}</Text>
+                      <Text style={[styles.topicLinkTitle, { color: colors.textPrimary }]}>{t.title} ›</Text>
+                      <Text style={[styles.topicLinkStatus, { color: colors.textSecondary }]} numberOfLines={2}>
+                        {t.statusSentence.split('.')[0]}.
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </>
+          );
+        })()}
 
         {diskursDeepDive[d.id] ? (
           <>

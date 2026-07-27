@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDiskurse, fetchDiskurs, BackendDiskurs } from '@/data/dataService';
 import { createModuleCache } from './moduleCache';
+import { createRequestGuard } from '@/store/liveFetchGuards';
 
 interface ListState {
   diskurse: BackendDiskurs[];
@@ -10,6 +11,11 @@ interface ListState {
 }
 
 const diskurseListCache = createModuleCache<BackendDiskurs[]>();
+// Modul-globaler Request-Guard: "latest-wins" — seit refresh() load() mehrfach
+// pro Hook-Lebensdauer auslösen kann, darf eine spät auflösende (überholte)
+// Antwort weder den Cache neu als "frisch" markieren noch den State/Loading-
+// Flag überschreiben (A4 Review-Fix).
+const guard = createRequestGuard();
 const TTL = 10 * 60_000;
 
 export function useLiveDiskurse(): ListState {
@@ -27,17 +33,20 @@ export function useLiveDiskurse(): ListState {
   }, []);
 
   const load = useCallback(async () => {
+    const token = guard.next('diskurse');
     setLoading(true);
     try {
       const r = await fetchDiskurse();
+      if (!mountedRef.current || !guard.isCurrent('diskurse', token)) return;
       diskurseListCache.write(r);
-      if (!mountedRef.current) return;
       setList(r);
       setError(null);
     } catch (e: any) {
-      if (mountedRef.current) setError(e?.message || 'Fehler beim Laden');
+      if (mountedRef.current && guard.isCurrent('diskurse', token)) {
+        setError(e?.message || 'Fehler beim Laden');
+      }
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && guard.isCurrent('diskurse', token)) setLoading(false);
     }
   }, []);
 

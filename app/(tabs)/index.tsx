@@ -3,9 +3,8 @@ import { View, Text, ScrollView, StyleSheet, Pressable, RefreshControl, AppState
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
-import { rows, actorRows } from '@/data/rows';
+import { rows } from '@/data/rows';
 import { topics } from '@/data/topics';
-import { actors } from '@/data/actors';
 import { Row as RowType, Topic } from '@/data/types';
 import { RowLabel } from '@/components/RowLabel';
 import { TileSmall } from '@/components/tiles/TileSmall';
@@ -28,7 +27,6 @@ import { EmptyState } from '@/components/EmptyState';
 import { haptics } from '@/utils/haptics';
 import { useLiveAll } from '@/hooks/useLiveAll';
 import { useLiveDataStore } from '@/store/liveDataStore';
-import { LiveTopicsList } from '@/components/LiveTopicsList';
 import { FocusSheet } from '@/components/FocusSheet';
 import { FocusBadge } from '@/components/FocusBadge';
 import { useFocusStore, matchesFocus } from '@/store/focusStore';

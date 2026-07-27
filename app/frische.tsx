@@ -5,38 +5,18 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Icon } from '@/components/Icon';
-import { topics } from '@/data/topics';
-import { URGENCY, UrgencyClass, ageHuman, ageMinutes, getFreshnessStatus, nextScheduledCheck } from '@/data/freshness';
+import { URGENCY, UrgencyClass, ageHuman, nextScheduledCheck } from '@/data/freshness';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
-
-interface Row {
-  id: string;
-  title: string;
-  urgency: UrgencyClass;
-  lastCheckedISO?: string;
-  status: 'fresh' | 'aging' | 'stale' | 'unknown';
-  ageMin: number;
-}
+import { useLiveDataStore } from '@/store/liveDataStore';
+import { buildFreshnessRows, FreshnessRow } from '@/data/crossLinks';
+import { EmptyState } from '@/components/EmptyState';
 
 export default function FrischeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
 
-  const rows = useMemo((): Row[] => {
-    const arr: Row[] = Object.values(topics).map((t) => {
-      const urgency: UrgencyClass = t.urgencyClass || 'regular';
-      const cfg = URGENCY[urgency];
-      let status: Row['status'] = 'unknown';
-      let age = Infinity;
-      if (t.lastCheckedISO) {
-        status = getFreshnessStatus(t.lastCheckedISO, cfg.staleAfterMin);
-        age = ageMinutes(t.lastCheckedISO);
-      }
-      return { id: t.id, title: t.title, urgency, lastCheckedISO: t.lastCheckedISO, status, ageMin: age };
-    });
-    const order: Record<UrgencyClass, number> = { realtime: 0, breaking: 1, active: 2, regular: 3, background: 4 };
-    return arr.sort((a, b) => (order[a.urgency] - order[b.urgency]) || (b.ageMin - a.ageMin));
-  }, []);
+  const liveTopics = useLiveDataStore((s) => s.topics);
+  const rows = useMemo(() => buildFreshnessRows(liveTopics, Date.now()), [liveTopics]);
 
   const stats = useMemo(() => {
     const s = { fresh: 0, aging: 0, stale: 0, unknown: 0 };
@@ -53,19 +33,34 @@ export default function FrischeScreen() {
     return colors.textTertiary;
   };
 
-  const statusColor = (s: Row['status']) => {
+  const statusColor = (s: FreshnessRow['status']) => {
     if (s === 'fresh') return colors.teal600;
     if (s === 'aging') return colors.amber600;
     if (s === 'stale') return colors.coral600;
     return colors.textTertiary;
   };
 
-  const statusLabel = (s: Row['status']) => {
+  const statusLabel = (s: FreshnessRow['status']) => {
     if (s === 'fresh') return 'frisch';
     if (s === 'aging') return 'alternd';
     if (s === 'stale') return 'veraltet';
     return 'unbekannt';
   };
+
+  if (rows.length === 0) {
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <ScreenHeader title="Daten-Frische" subtitle="Wie aktuell ist welches Thema — und wann ist der nächste Check fällig" />
+          <EmptyState
+            illustration="offline"
+            title="Noch keine Frische-Daten"
+            body="Sobald das Backend Themen liefert, siehst du hier für jedes Thema die Aktualitätsklasse und wann der nächste Check fällig ist."
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>

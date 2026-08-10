@@ -18,7 +18,7 @@ export function BottomSheet({ visible, onClose, children, title }: Props) {
       >
         <View style={[styles.handle, { backgroundColor: colors.borderSecondary }]} />
         {title ? <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text> : null}
-        {children}
+        <View style={{ flexShrink: 1 }}>{children}</View>
       </View>
     </Modal>
   );
@@ -26,7 +26,7 @@ export function BottomSheet({ visible, onClose, children, title }: Props) {
 
 const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, paddingTop: spacing.sm, paddingHorizontal: spacing.xl },
+  sheet: { maxHeight: '85%', borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, paddingTop: spacing.sm, paddingHorizontal: spacing.xl },
   handle: { width: 40, height: 4, borderRadius: radii.pill, alignSelf: 'center', marginBottom: spacing.md },
   title: { ...typography.title, marginBottom: spacing.md },
 });

@@ -9,7 +9,7 @@ export function DataGapsSection({ gaps }: Props) {
   const { colors } = useTheme();
   return (
     <View style={[styles.container, { borderColor: colors.borderTertiary }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: colors.borderTertiary }]}>
         <View style={[styles.dot, { backgroundColor: colors.amber600 }]} />
         <Text style={[styles.headerText, { color: colors.textSecondary }]}>
           Hier ist, was wir bewusst nicht wissen. Statt Lücken zu kaschieren, machen wir sie sichtbar.
@@ -36,7 +36,7 @@ export function DataGapsSection({ gaps }: Props) {
 
 const styles = StyleSheet.create({
   container: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 14 },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingBottom: 12, marginBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.06)' },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingBottom: 12, marginBottom: 4, borderBottomWidth: StyleSheet.hairlineWidth },
   dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
   headerText: { fontSize: 12.5, lineHeight: 18, flex: 1, fontStyle: 'italic' },
   row: { paddingVertical: 12 },

@@ -71,7 +71,7 @@ export function LiveBanner() {
       ]}
     >
       <View style={styles.row}>
-        <Animated.View style={[styles.dot, { backgroundColor: '#d22', opacity: pulse }]} />
+        <Animated.View style={[styles.dot, { backgroundColor: colors.live, opacity: pulse }]} />
         <Text style={[styles.live, { color: colors.textInfo }]}>LIVE</Text>
         <Text style={[styles.session, { color: colors.textInfo }]}>{session.label}</Text>
       </View>

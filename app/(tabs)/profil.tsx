@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, radii } from '@/theme/useTheme';
 import { Avatar } from '@/components/Avatar';
 import { useSettingsStore } from '@/store/settingsStore';
 import { Icon } from '@/components/Icon';
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   userName: { fontSize: 15, fontWeight: '500' },
   userEmail: { fontSize: 12, marginTop: 2 },
   sectionTag: { fontSize: 11, fontWeight: '500', marginTop: 8, marginBottom: 10, letterSpacing: 0.4 },
-  list: {},
+  list: { borderRadius: radii.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 8, marginHorizontal: -8, gap: 8 },
   rowTitle: { fontSize: 14, fontWeight: '500', marginBottom: 4 },
   rowValue: { fontSize: 12, lineHeight: 17 },

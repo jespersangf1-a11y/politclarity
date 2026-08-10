@@ -27,7 +27,7 @@ export function UrgencyBadge({ urgency, lastCheckedISO }: { urgency: UrgencyClas
   }, [urgency, pulse]);
 
   const dotColor =
-    cfg.color === 'red' ? '#d22' :
+    cfg.color === 'red' ? colors.live :
     cfg.color === 'amber' ? colors.amber600 :
     cfg.color === 'blue' ? colors.textInfo :
     cfg.color === 'gray' ? colors.textSecondary :

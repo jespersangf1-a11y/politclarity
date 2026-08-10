@@ -150,7 +150,7 @@ export default function TopicDetailScreen() {
         {/* PRIMÄR: Status — immer sichtbar */}
         <View style={[styles.statusCard, { backgroundColor: colors.bgSecondary }]}>
           <Text style={[styles.statusText, { color: colors.textPrimary }]}>{statusSentence}</Text>
-          <View style={styles.confidenceRow}>
+          <View style={[styles.confidenceRow, { borderTopColor: colors.borderTertiary }]}>
             {topic.confidence ? <ConfidenceBadge confidence={topic.confidence} /> : <View />}
             <ReadAloudButton text={readAloudText} label="Vorlesen" />
           </View>
@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
   sub: { fontSize: 12, fontWeight: '500', letterSpacing: 0.2, marginBottom: 14 },
   statusCard: { borderRadius: 10, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 14 },
   statusText: { fontSize: 14, fontWeight: '500', lineHeight: 21, letterSpacing: -0.07 },
-  confidenceRow: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
+  confidenceRow: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
   readingNote: { fontSize: 11, fontStyle: 'italic', marginTop: 8 },
   bodyText: { fontSize: 14, lineHeight: 21, marginTop: 6, marginBottom: 4 },
   fullTextCard: { padding: 18, borderRadius: 12, marginTop: 14 },

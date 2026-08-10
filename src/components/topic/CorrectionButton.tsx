@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Alert, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
@@ -49,6 +49,8 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
       </Pressable>
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} title="Korrektur einreichen">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Text style={[styles.subtle, { color: colors.textTertiary }]}>
               Was stimmt an "{topicTitle}" deiner Meinung nach nicht? Anonym, ohne Anmeldung. Wird redaktionell geprüft.
             </Text>
@@ -90,6 +92,8 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
                 <Text style={[styles.submitText, { color: colors.bgPrimary }]}>Einreichen</Text>
               </Pressable>
             </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </BottomSheet>
     </>
   );

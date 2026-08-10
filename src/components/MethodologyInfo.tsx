@@ -53,7 +53,7 @@ export function MethodologyInfo({ methodKey, size = 13, inline = true }: Props) 
               {entry.limits && entry.limits.length > 0 ? (
                 <>
                   <Text style={[styles.sectionLabel, { color: colors.textTertiary }]}>EHRLICHE EINSCHRÄNKUNGEN</Text>
-                  <View style={[styles.limitsBox, { borderColor: colors.amber600, backgroundColor: colors.bgInfo }]}>
+                  <View style={[styles.limitsBox, { borderColor: colors.amber600, backgroundColor: colors.bgWarn }]}>
                     {entry.limits.map((l, i) => (
                       <View key={i} style={styles.limitRow}>
                         <Text style={[styles.limitDot, { color: colors.amber600 }]}>!</Text>

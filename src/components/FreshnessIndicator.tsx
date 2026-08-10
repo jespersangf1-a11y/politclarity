@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Animated } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { StatusBanner } from '@/components/ui/StatusBanner';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import {
   UrgencyClass, URGENCY, getFreshnessStatus, ageHuman, ageMinutes, nextScheduledCheck,
 } from '@/data/freshness';
@@ -50,40 +51,35 @@ export function UrgencyBadge({ urgency, lastCheckedISO }: { urgency: UrgencyClas
         <Text style={[styles.urgencyFreq, { color: colors.textTertiary }]}>· {cfg.checkFreq}</Text>
       </Pressable>
 
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.overlay} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.sheet, { backgroundColor: colors.bgPrimary }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.handle} />
-            <ScrollView contentContainerStyle={styles.sheetContent}>
-              <View style={styles.sheetHeader}>
-                <View style={[styles.dot, { backgroundColor: dotColor, width: 12, height: 12, borderRadius: 6 }]} />
-                <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Aktualitäts­klasse: {cfg.label}</Text>
-              </View>
-              <Text style={[styles.sheetShort, { color: colors.textSecondary }]}>{cfg.short}</Text>
+      <BottomSheet visible={open} onClose={() => setOpen(false)}>
+        <ScrollView contentContainerStyle={styles.sheetContent}>
+          <View style={styles.sheetHeader}>
+            <View style={[styles.dot, { backgroundColor: dotColor, width: 12, height: 12, borderRadius: 6 }]} />
+            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Aktualitäts­klasse: {cfg.label}</Text>
+          </View>
+          <Text style={[styles.sheetShort, { color: colors.textSecondary }]}>{cfg.short}</Text>
 
-              <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>PRÜF-FREQUENZ</Text>
-              <Text style={[styles.sheetBody, { color: colors.textPrimary }]}>{cfg.checkFreq}</Text>
+          <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>PRÜF-FREQUENZ</Text>
+          <Text style={[styles.sheetBody, { color: colors.textPrimary }]}>{cfg.checkFreq}</Text>
 
-              <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>BEISPIEL</Text>
-              <Text style={[styles.sheetBody, { color: colors.textSecondary }]}>{cfg.example}</Text>
+          <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>BEISPIEL</Text>
+          <Text style={[styles.sheetBody, { color: colors.textSecondary }]}>{cfg.example}</Text>
 
-              {lastCheckedISO ? (
-                <>
-                  <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>LETZTER CHECK</Text>
-                  <Text style={[styles.sheetBody, { color: colors.textPrimary }]}>{ageHuman(lastCheckedISO)} — Nächster geplanter Check: {nextScheduledCheck(urgency, lastCheckedISO)}</Text>
-                </>
-              ) : null}
+          {lastCheckedISO ? (
+            <>
+              <Text style={[styles.sheetSectionLabel, { color: colors.textTertiary }]}>LETZTER CHECK</Text>
+              <Text style={[styles.sheetBody, { color: colors.textPrimary }]}>{ageHuman(lastCheckedISO)} — Nächster geplanter Check: {nextScheduledCheck(urgency, lastCheckedISO)}</Text>
+            </>
+          ) : null}
 
-              <Pressable
-                onPress={() => setOpen(false)}
-                style={({ pressed }) => [styles.closeBtn, { borderColor: colors.borderTertiary, backgroundColor: pressed ? colors.bgSecondary : 'transparent' }]}
-              >
-                <Text style={[styles.closeText, { color: colors.textPrimary }]}>Schließen</Text>
-              </Pressable>
-            </ScrollView>
+          <Pressable
+            onPress={() => setOpen(false)}
+            style={({ pressed }) => [styles.closeBtn, { borderColor: colors.borderTertiary, backgroundColor: pressed ? colors.bgSecondary : 'transparent' }]}
+          >
+            <Text style={[styles.closeText, { color: colors.textPrimary }]}>Schließen</Text>
           </Pressable>
-        </Pressable>
-      </Modal>
+        </ScrollView>
+      </BottomSheet>
     </>
   );
 }
@@ -194,9 +190,6 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4 },
   urgencyText: { fontSize: 11, fontWeight: '500' },
   urgencyFreq: { fontSize: 10 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.4)', alignSelf: 'center', marginTop: 10 },
   sheetContent: { padding: 20, paddingTop: 12 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
   sheetTitle: { fontSize: 18, fontWeight: '500', letterSpacing: -0.2 },

@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, Pressable, Linking } from 'react-na
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme, typography } from '@/theme/useTheme';
-import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { useLiveActors } from '@/hooks/useLiveActors';
 import { EmptyState } from '@/components/EmptyState';
@@ -22,12 +21,7 @@ export default function ActorProfileScreen() {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.header}>
-            <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={8}>
-              <Icon name="back" color={colors.textSecondary} size={18} />
-              <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-            </Pressable>
-          </View>
+          <ScreenHeader title="" backLabel="Zurück" onBack={() => router.back()} />
           <View style={styles.hero}>
             <Avatar initials={liveActor.initials} tint={liveActor.tint as any} size={64} />
             <View style={{ flex: 1 }}>
@@ -92,9 +86,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backText: { fontSize: 14 },
   followBtn: {
     flexDirection: 'row',
     alignItems: 'center',

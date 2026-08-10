@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { useFocusStore, ThemenBereich, QuellenTyp } from '@/store/focusStore';
 import { haptics } from '@/utils/haptics';
@@ -43,11 +44,8 @@ export function FocusSheet({ visible, onClose }: Props) {
   const totalActive = themen.length + quellen.length;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: colors.bgPrimary }]} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handle} />
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <BottomSheet visible={visible} onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.title, { color: colors.textPrimary }]}>Fokus setzen</Text>
@@ -120,17 +118,12 @@ export function FocusSheet({ visible, onClose }: Props) {
                 {totalActive === 0 ? 'Schließen' : `${totalActive} Filter anwenden`}
               </Text>
             </Pressable>
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.4)', alignSelf: 'center', marginTop: 10 },
   content: { padding: 20, paddingTop: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 },
   title: { fontSize: 18, fontWeight: '500', letterSpacing: -0.2, marginBottom: 4 },

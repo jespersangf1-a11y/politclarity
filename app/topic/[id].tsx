@@ -110,26 +110,27 @@ export default function TopicDetailScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* HEADER */}
-        <View style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-          <View style={styles.headerActions}>
-            <LiveIndicator compact onPress={() => live.refresh()} />
-            <Pressable onPress={onShare} hitSlop={10} style={styles.iconBtn}>
-              <Icon name="share" color={colors.textSecondary} size={18} />
-            </Pressable>
-            <Pressable
-              onPress={() => { haptics.medium(); toggleTopic(topic.id); }}
-              style={[styles.followBtn, { backgroundColor: followed ? colors.textPrimary : 'transparent', borderColor: followed ? colors.textPrimary : colors.borderSecondary }]}
-              hitSlop={6}
-            >
-              <Icon name={followed ? 'check' : 'plus'} color={followed ? colors.bgPrimary : colors.textPrimary} size={14} />
-              <Text style={[styles.followText, { color: followed ? colors.bgPrimary : colors.textPrimary }]}>{followed ? 'Folge ich' : 'Folgen'}</Text>
-            </Pressable>
-          </View>
-        </View>
+        <ScreenHeader
+          title=""
+          backLabel="Zurück"
+          onBack={() => router.back()}
+          rightActions={
+            <>
+              <LiveIndicator compact onPress={() => live.refresh()} />
+              <Pressable onPress={onShare} hitSlop={10} style={styles.iconBtn}>
+                <Icon name="share" color={colors.textSecondary} size={18} />
+              </Pressable>
+              <Pressable
+                onPress={() => { haptics.medium(); toggleTopic(topic.id); }}
+                style={[styles.followBtn, { backgroundColor: followed ? colors.textPrimary : 'transparent', borderColor: followed ? colors.textPrimary : colors.borderSecondary }]}
+                hitSlop={6}
+              >
+                <Icon name={followed ? 'check' : 'plus'} color={followed ? colors.bgPrimary : colors.textPrimary} size={14} />
+                <Text style={[styles.followText, { color: followed ? colors.bgPrimary : colors.textPrimary }]}>{followed ? 'Folge ich' : 'Folgen'}</Text>
+              </Pressable>
+            </>
+          }
+        />
 
         {/* TITLE + META */}
         <View style={styles.titleRow}>
@@ -415,10 +416,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backText: { fontSize: 14 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBtn: { padding: 4 },
   followBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   followText: { fontSize: 12, fontWeight: '500' },

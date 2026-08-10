@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, Alert } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
 
 interface Props {
@@ -47,11 +48,7 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
         <Text style={[styles.btnText, { color: colors.textSecondary }]}>Fehler oder Lücke melden</Text>
       </Pressable>
 
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.overlay} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.sheet, { backgroundColor: colors.bgPrimary }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.handle} />
-            <Text style={[styles.title, { color: colors.textPrimary }]}>Korrektur einreichen</Text>
+      <BottomSheet visible={open} onClose={() => setOpen(false)} title="Korrektur einreichen">
             <Text style={[styles.subtle, { color: colors.textTertiary }]}>
               Was stimmt an "{topicTitle}" deiner Meinung nach nicht? Anonym, ohne Anmeldung. Wird redaktionell geprüft.
             </Text>
@@ -93,9 +90,7 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
                 <Text style={[styles.submitText, { color: colors.bgPrimary }]}>Einreichen</Text>
               </Pressable>
             </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </BottomSheet>
     </>
   );
 }
@@ -103,10 +98,6 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
 const styles = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
   btnText: { fontSize: 11.5, fontWeight: '500' },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '85%' },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.4)', alignSelf: 'center', marginBottom: 12 },
-  title: { fontSize: 18, fontWeight: '500', marginBottom: 6 },
   subtle: { fontSize: 12, lineHeight: 17, marginBottom: 18 },
   label: { fontSize: 10, fontWeight: '500', letterSpacing: 0.4, marginTop: 8, marginBottom: 8 },
   reasonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { methodology } from '@/data/methodology';
 
@@ -27,11 +28,8 @@ export function MethodologyInfo({ methodKey, size = 13, inline = true }: Props) 
       >
         <Icon name="info" color={colors.textTertiary} size={size} />
       </Pressable>
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.overlay} onPress={() => setOpen(false)}>
-          <Pressable style={[styles.sheet, { backgroundColor: colors.bgPrimary }]} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.handle} />
-            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <BottomSheet visible={open} onClose={() => setOpen(false)}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
               <View style={styles.headerRow}>
                 <Icon name="info" color={colors.textInfo} size={14} />
                 <Text style={[styles.eyebrow, { color: colors.textInfo }]}>METHODIK</Text>
@@ -79,10 +77,8 @@ export function MethodologyInfo({ methodKey, size = 13, inline = true }: Props) 
               >
                 <Text style={[styles.closeText, { color: colors.textPrimary }]}>Schließen</Text>
               </Pressable>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        </ScrollView>
+      </BottomSheet>
     </>
   );
 }
@@ -90,9 +86,6 @@ export function MethodologyInfo({ methodKey, size = 13, inline = true }: Props) 
 const styles = StyleSheet.create({
   inlineBtn: { marginLeft: 4, padding: 2 },
   standaloneBtn: { padding: 6 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.4)', alignSelf: 'center', marginTop: 10 },
   content: { padding: 20, paddingTop: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
   eyebrow: { fontSize: 10, fontWeight: '600', letterSpacing: 0.5 },

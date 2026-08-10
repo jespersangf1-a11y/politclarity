@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Linking } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Linking } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
 import type { Quelle } from '@/data/types';
 import { SourceFreshness } from '@/components/FreshnessIndicator';
@@ -28,11 +29,8 @@ export function SourceTreeSheet({ visible, source, onClose, related = [] }: Prop
   const otherTiers = related.filter((q) => q.tier !== source.tier);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: colors.bgPrimary }]} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.handle} />
-          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+    <BottomSheet visible={visible} onClose={onClose}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
             <View style={styles.headerRow}>
               <Icon name="tree" color={colors.textInfo} size={16} />
               <Text style={[styles.headerText, { color: colors.textPrimary }]}>Quellen-Stammbaum</Text>
@@ -96,10 +94,8 @@ export function SourceTreeSheet({ visible, source, onClose, related = [] }: Prop
             <Pressable onPress={onClose} style={[styles.closeBtn, { borderColor: colors.borderTertiary }]}>
               <Text style={[styles.closeText, { color: colors.textPrimary }]}>Schließen</Text>
             </Pressable>
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+      </ScrollView>
+    </BottomSheet>
   );
 }
 
@@ -116,9 +112,6 @@ function RelatedRow({ quelle, colors }: { quelle: Quelle; colors: any }) {
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(128,128,128,0.4)', alignSelf: 'center', marginTop: 10, marginBottom: 4 },
   scroll: { padding: 20, paddingTop: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerText: { fontSize: 16, fontWeight: '500' },

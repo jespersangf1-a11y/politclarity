@@ -53,12 +53,7 @@ export default function DiskursDetailScreen() {
       return (
         <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10}>
-                <Icon name="back" color={colors.textSecondary} size={18} />
-                <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-              </Pressable>
-            </View>
+            <ScreenHeader title="" backLabel="Zurück" onBack={() => router.back()} />
             <Text style={[styles.title, { color: colors.textPrimary }]}>{liveD.title}</Text>
             <Text style={[styles.oneliner, { color: colors.textSecondary }]}>{liveD.summary}</Text>
 
@@ -157,15 +152,16 @@ export default function DiskursDetailScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-          <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button">
-            <Icon name="share" color={colors.textSecondary} size={18} />
-          </Pressable>
-        </View>
+        <ScreenHeader
+          title=""
+          backLabel="Zurück"
+          onBack={() => router.back()}
+          rightActions={
+            <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button">
+              <Icon name="share" color={colors.textSecondary} size={18} />
+            </Pressable>
+          }
+        />
 
         <Text style={[styles.eyebrow, { color: colors.textTertiary }]}>IM DISKURS</Text>
         <Text style={[styles.title, { color: colors.textPrimary }]}>{d.title}</Text>
@@ -485,9 +481,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backText: { fontSize: 14 },
   eyebrow: { fontSize: 10.5, fontWeight: '500', letterSpacing: 0.6, marginBottom: 4 },
   title: { ...typography.screenTitle, marginBottom: 8 },
   oneliner: { fontSize: 14, lineHeight: 20, marginBottom: 16 },

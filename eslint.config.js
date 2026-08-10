@@ -26,4 +26,16 @@ module.exports = tseslint.config(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+  {
+    // Primitives gate: the design-system building blocks in src/components/ui/** must stay
+    // permanently free of raw fontSize/borderRadius literals — escalate the shared rule to
+    // 'error' here so a regression fails lint, while the rest of the app keeps the 'warn' above.
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "Property[key.name=/^(fontSize|borderRadius)$/] > Literal[raw=/^[0-9.]/]",
+        message: 'Use theme tokens (typography.* / radii.*) from src/theme/useTheme instead of a raw fontSize/borderRadius value.',
+      }],
+    },
+  },
 );

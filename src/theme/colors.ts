@@ -4,6 +4,9 @@ export interface ColorScheme {
   bgSecondary: string;
   bgTertiary: string;
   bgInfo: string;
+  bgWarn: string;
+  bgError: string;
+  bgSuccess: string;
   textPrimary: string;
   textSecondary: string;
   textTertiary: string;
@@ -20,6 +23,7 @@ export interface ColorScheme {
   amber600: string;
   coral50: string;
   coral600: string;
+  live: string;
 }
 
 export const lightColors: ColorScheme = {
@@ -28,6 +32,9 @@ export const lightColors: ColorScheme = {
   bgSecondary: '#f5f3ec',
   bgTertiary: '#efece4',
   bgInfo: '#e6f1fb',
+  bgWarn: '#faeeda',
+  bgError: '#faece7',
+  bgSuccess: '#e1f5ee',
   textPrimary: '#1a1a18',
   textSecondary: '#5f5e5a',
   textTertiary: '#8a8983',
@@ -44,6 +51,7 @@ export const lightColors: ColorScheme = {
   amber600: '#854f0b',
   coral50: '#faece7',
   coral600: '#993c1d',
+  live: '#c62828',
 };
 
 export const darkColors: ColorScheme = {
@@ -52,6 +60,9 @@ export const darkColors: ColorScheme = {
   bgSecondary: '#2a2a27',
   bgTertiary: '#303030',
   bgInfo: '#0c1f3a',
+  bgWarn: '#3d2c10',
+  bgError: '#3a1f15',
+  bgSuccess: '#143028',
   textPrimary: '#f5f3ec',
   textSecondary: '#b4b2a9',
   textTertiary: '#8a8983',
@@ -68,4 +79,5 @@ export const darkColors: ColorScheme = {
   amber600: '#fac775',
   coral50: '#3a1f15',
   coral600: '#f0997b',
+  live: '#ef6d6d',
 };

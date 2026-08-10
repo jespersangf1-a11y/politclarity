@@ -312,14 +312,11 @@ export default function DiskursDetailScreen() {
         ) : null}
 
         {d.rotFlaggen.length > 0 ? (
-          <>
-            <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>WORAUF DU ACHTEN SOLLTEST</Text>
-            <StatusBanner
-              tone="error"
-              title="Worauf du achten solltest"
-              body={d.rotFlaggen.map((flag) => `• ${flag}`).join('\n')}
-            />
-          </>
+          <StatusBanner
+            tone="error"
+            title="Worauf du achten solltest"
+            body={d.rotFlaggen.map((flag) => `• ${flag}`).join('\n')}
+          />
         ) : null}
 
         {d.fragenZumNachhaken.length > 0 ? (

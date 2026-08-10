@@ -36,7 +36,7 @@ export default function ProfilScreen() {
 
         <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>EINSTELLUNGEN</Text>
         <View style={[styles.list, { borderColor: colors.borderTertiary }]}>
-          <SettingRow title="Push-Benachrichtigungen" value={notifLabel} onPress={() => router.push('/settings/notifications')} first />
+          <SettingRow title="Push-Benachrichtigungen" value={notifLabel} onPress={() => router.push('/settings/notifications')} />
           <SettingRow title="Erscheinungsbild" value={themeLabel} onPress={() => router.push('/settings/theme')} />
           <SettingRow title="Lesestufe" value={lesestufeLabel} onPress={() => router.push('/settings/lesestufe')} />
           <SettingRow title="Datenquellen anzeigen" value="Standardmäßig in Detailansicht" last />
@@ -44,13 +44,13 @@ export default function ProfilScreen() {
 
         <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>KONTO & ERWEITERUNGEN</Text>
         <View style={[styles.list, { borderColor: colors.borderTertiary }]}>
-          <SettingRow title="Erweiterungen" value="Newsletter, API-Zugang, Browser-Extension" onPress={() => router.push('/erweiterungen')} first />
+          <SettingRow title="Erweiterungen" value="Newsletter, API-Zugang, Browser-Extension" onPress={() => router.push('/erweiterungen')} />
           <SettingRow title="Konto exportieren" value="Folgt-Liste, Notizen, Einstellungen" last />
         </View>
 
         <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>ÜBER DIE APP</Text>
         <View style={[styles.list, { borderColor: colors.borderTertiary }]}>
-          <SettingRow title="Wie diese App funktioniert" value="Quellen, Pipeline, Prinzipien" onPress={() => router.push('/settings/about')} first />
+          <SettingRow title="Wie diese App funktioniert" value="Quellen, Pipeline, Prinzipien" onPress={() => router.push('/settings/about')} />
           <SettingRow title="Impressum" value="—" onPress={() => router.push('/settings/imprint')} last />
         </View>
 
@@ -63,8 +63,8 @@ export default function ProfilScreen() {
 }
 
 function SettingRow({
-  title, value, onPress, first, last,
-}: { title: string; value: string; onPress?: () => void; first?: boolean; last?: boolean }) {
+  title, value, onPress, last,
+}: { title: string; value: string; onPress?: () => void; last?: boolean }) {
   const { colors } = useTheme();
   const Tag: any = onPress ? Pressable : View;
   return (

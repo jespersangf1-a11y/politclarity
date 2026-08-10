@@ -90,7 +90,7 @@ export default function BookmarksScreen() {
                     </Text>
                   </Pressable>
                 )}
-                <View style={styles.actionsRow}>
+                <View style={[styles.actionsRow, { borderTopColor: colors.borderTertiary }]}>
                   <Pressable onPress={() => onExport(b)}>
                     <Text style={[styles.linkText, { color: colors.textInfo, fontWeight: '500' }]}>Als Markdown teilen</Text>
                   </Pressable>
@@ -129,6 +129,6 @@ const styles = StyleSheet.create({
   noteEdit: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 10, marginBottom: 12 },
   noteInput: { fontSize: 14, minHeight: 60 },
   noteActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 16, marginTop: 8 },
-  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' },
+  actionsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   linkText: { fontSize: 13 },
 });

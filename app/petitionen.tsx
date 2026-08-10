@@ -48,7 +48,7 @@ export default function PetitionsScreen() {
                 <Text style={[styles.barText, { color: colors.textTertiary }]}>Ziel: {p.goal.toLocaleString('de-DE')} ({pct}%)</Text>
               </View>
 
-              <View style={styles.actions}>
+              <View style={[styles.actions, { borderTopColor: colors.borderTertiary }]}>
                 {p.topicId ? (
                   <Pressable onPress={() => router.push(`/topic/${p.topicId}`)}>
                     <Text style={[styles.link, { color: colors.textInfo }]}>Thema öffnen ›</Text>
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   barFill: { height: '100%', borderRadius: 4 },
   barLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
   barText: { fontSize: 12 },
-  actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.06)' },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
   link: { fontSize: 13 },
   disclaimer: { padding: 14, borderRadius: 10, marginTop: 12 },
   disclaimerText: { fontSize: 12, lineHeight: 18, fontStyle: 'italic' },

@@ -26,7 +26,7 @@ export default function FrischeScreen() {
 
   const dotColor = (urgency: UrgencyClass) => {
     const c = URGENCY[urgency].color;
-    if (c === 'red') return '#d22';
+    if (c === 'red') return colors.live;
     if (c === 'amber') return colors.amber600;
     if (c === 'blue') return colors.textInfo;
     if (c === 'gray') return colors.textSecondary;

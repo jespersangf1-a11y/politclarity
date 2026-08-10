@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme, typography } from '@/theme/useTheme';
@@ -8,10 +8,12 @@ import { diskurse } from '@/data/diskurs';
 import { DeepDiveSection } from '@/components/DeepDiveSection';
 import { diskursDeepDive } from '@/data/vertiefen';
 import { TransparencyFooter } from '@/components/TransparencyFooter';
-import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { politicians } from '@/data/politicians';
 import { useLiveDiskurs } from '@/hooks/useLiveDiskurse';
 import { useLiveDataStore } from '@/store/liveDataStore';
+import { Skeleton, TileSkeleton } from '@/components/Skeleton';
+import { EmptyState } from '@/components/EmptyState';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 const STATUS_COLOR_KEY: Record<'bestätigt' | 'bestritten' | 'teilweise' | 'unbelegt', 'teal' | 'coral' | 'amber' | 'tertiary'> = {
   'bestätigt': 'teal',
@@ -35,11 +37,14 @@ export default function DiskursDetailScreen() {
   if (!d && isLiveId) {
     if (liveLoading && !liveD) {
       return (
-        <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-          <View style={{ padding: 32, alignItems: 'center' }}>
-            <ActivityIndicator color={colors.textSecondary} />
-            <Text style={{ marginTop: 12, color: colors.textTertiary, fontSize: 12 }}>Diskurs wird geladen …</Text>
-          </View>
+        <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            <Skeleton height={11} width={120} />
+            <Skeleton height={28} width="80%" style={{ marginTop: 10 }} />
+            <Skeleton height={16} width="95%" style={{ marginTop: 14 }} />
+            <Skeleton height={16} width="70%" style={{ marginTop: 8 }} />
+            <TileSkeleton tall />
+          </ScrollView>
         </SafeAreaView>
       );
     }
@@ -106,20 +111,30 @@ export default function DiskursDetailScreen() {
       );
     }
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <View style={{ padding: 20 }}>
-          <Text style={{ color: colors.textPrimary, fontSize: 14 }}>
-            Diskurs nicht gefunden.{liveError ? `\n${liveError}` : ''}
-          </Text>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+        <View style={styles.notFoundHeader}>
+          <ScreenHeader title="" onBack={() => router.back()} />
         </View>
+        <EmptyState
+          illustration="search"
+          title="Diskurs nicht gefunden"
+          body={liveError || 'Für diesen Diskurs liegen aktuell keine Daten vor.'}
+        />
       </SafeAreaView>
     );
   }
 
   if (!d) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <Text style={{ padding: 20, color: colors.textPrimary }}>Diskurs nicht gefunden.</Text>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+        <View style={styles.notFoundHeader}>
+          <ScreenHeader title="" onBack={() => router.back()} />
+        </View>
+        <EmptyState
+          illustration="search"
+          title="Diskurs nicht gefunden"
+          body="Für diese ID liegen keine Daten vor — weder live noch kuratiert."
+        />
       </SafeAreaView>
     );
   }
@@ -471,6 +486,7 @@ export default function DiskursDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
+  notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backText: { fontSize: 14 },

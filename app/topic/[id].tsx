@@ -29,6 +29,8 @@ import { TransparencyFooter } from '@/components/TransparencyFooter';
 import { UrgencyBadge, SectionFreshness, StaleWarning, SourceFreshness } from '@/components/FreshnessIndicator';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { SectionGroup } from '@/components/topic/SectionGroup';
+import { EmptyState } from '@/components/EmptyState';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import type { Quelle } from '@/data/types';
 import { useSettingsStore } from '@/store/settingsStore';
 import { haptics } from '@/utils/haptics';
@@ -47,8 +49,15 @@ export default function TopicDetailScreen() {
   const topic = live.topic || topics[id || ''];
   if (!topic) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <Text style={{ padding: 20, color: colors.textPrimary }}>Thema nicht gefunden.</Text>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+        <View style={styles.notFoundHeader}>
+          <ScreenHeader title="" onBack={() => router.back()} />
+        </View>
+        <EmptyState
+          illustration="search"
+          title="Thema nicht gefunden"
+          body="Für diese ID liegen keine Daten vor. Möglicherweise wurde das Thema archiviert oder der Link ist veraltet."
+        />
       </SafeAreaView>
     );
   }
@@ -405,6 +414,7 @@ export default function TopicDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
+  notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backText: { fontSize: 14 },

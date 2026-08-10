@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, RefreshControl, AppState } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme, typography } from '@/theme/useTheme';
@@ -9,6 +9,7 @@ import { MethodologyInfo } from '@/components/MethodologyInfo';
 import { SAMPLE_MEDIA_ANALYSES } from '@/data/mediaAnalyses';
 import { useLiveDiskurse } from '@/hooks/useLiveDiskurse';
 import { haptics } from '@/utils/haptics';
+import { TileSkeleton } from '@/components/Skeleton';
 
 const HOTNESS_LABEL: Record<'mittel' | 'hoch' | 'sehr-hoch', string> = {
   mittel: 'mittel im Diskurs',
@@ -84,10 +85,10 @@ export default function DiskursTab() {
         </Text>
 
         {liveLoading && liveList.length === 0 ? (
-          <View style={{ paddingVertical: 22, alignItems: 'center' }}>
-            <ActivityIndicator color={colors.textSecondary} />
-            <Text style={{ marginTop: 10, color: colors.textTertiary, fontSize: 11 }}>Diskurse werden aggregiert …</Text>
-          </View>
+          <>
+            <TileSkeleton />
+            <TileSkeleton />
+          </>
         ) : null}
 
         {liveError && liveList.length === 0 ? (

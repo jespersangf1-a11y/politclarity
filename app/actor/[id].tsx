@@ -6,6 +6,8 @@ import { useTheme, typography } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { useLiveActors } from '@/hooks/useLiveActors';
+import { EmptyState } from '@/components/EmptyState';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 export default function ActorProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -70,22 +72,18 @@ export default function ActorProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={8}>
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-        </View>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>{id}</Text>
-        <Text style={[styles.role, { color: colors.textTertiary }]}>
-          {liveLoading ? 'Profil wird geladen …' : 'Profil noch nicht aggregiert'}
-        </Text>
-        <Text style={[styles.desc, { color: colors.textSecondary, marginTop: 16 }]}>
-          Für diesen Akteur liegen noch keine strukturierten Daten vor. Sobald Quellen erfasst sind,
-          erscheint hier ein vollständiges Profil mit aktiven Themen, Stellungnahmen und Aktivitätsverlauf.
-        </Text>
-      </ScrollView>
+      <View style={styles.notFoundHeader}>
+        <ScreenHeader title="" onBack={() => router.back()} />
+      </View>
+      <EmptyState
+        illustration="search"
+        title={liveLoading ? 'Profil wird geladen …' : 'Profil noch nicht aggregiert'}
+        body={
+          liveLoading
+            ? `Lade Profildaten für „${id}" …`
+            : `Für diesen Akteur (${id}) liegen noch keine strukturierten Daten vor. Sobald Quellen erfasst sind, erscheint hier ein vollständiges Profil mit aktiven Themen, Stellungnahmen und Aktivitätsverlauf.`
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -93,6 +91,7 @@ export default function ActorProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
+  notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backText: { fontSize: 14 },

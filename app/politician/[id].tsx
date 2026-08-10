@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -14,6 +14,8 @@ import { DeepDiveSection } from '@/components/DeepDiveSection';
 import { politicianDeepDive } from '@/data/vertiefen';
 import { TransparencyFooter } from '@/components/TransparencyFooter';
 import { fetchPoliticianProfile, BackendPoliticianProfile } from '@/data/dataService';
+import { Skeleton, TileSkeleton } from '@/components/Skeleton';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 const VOTE_LABEL: Record<'ja' | 'nein' | 'enthaltung' | 'nicht-da', string> = {
   ja: 'Ja',
@@ -55,11 +57,14 @@ export default function PoliticianDetailScreen() {
 
   if (!p && dynLoading) {
     return (
-      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <View style={{ padding: 32, alignItems: 'center' }}>
-          <ActivityIndicator color={colors.textSecondary} />
-          <Text style={{ marginTop: 12, color: colors.textTertiary, fontSize: 12 }}>Profil wird geladen…</Text>
-        </View>
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <Skeleton height={11} width={120} />
+          <Skeleton height={28} width="80%" style={{ marginTop: 10 }} />
+          <Skeleton height={16} width="95%" style={{ marginTop: 14 }} />
+          <Skeleton height={16} width="70%" style={{ marginTop: 8 }} />
+          <TileSkeleton tall />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -71,15 +76,12 @@ export default function PoliticianDetailScreen() {
   if (!p) {
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]}>
-        <View style={{ padding: 20 }}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-          <Text style={{ marginTop: 20, color: colors.textPrimary, fontSize: 14 }}>
-            Politiker:in nicht gefunden.{dynError ? `\n\n${dynError}` : ''}
-          </Text>
+        <View style={styles.notFoundHeader}>
+          <ScreenHeader title="" onBack={() => router.back()} />
         </View>
+        <Text style={{ marginTop: 6, marginHorizontal: 20, color: colors.textPrimary, fontSize: 14 }}>
+          Politiker:in nicht gefunden.{dynError ? `\n\n${dynError}` : ''}
+        </Text>
       </SafeAreaView>
     );
   }
@@ -105,15 +107,16 @@ export default function PoliticianDetailScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={10} accessibilityRole="button">
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-          <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel="Profil teilen">
-            <Icon name="share" color={colors.textSecondary} size={18} />
-          </Pressable>
-        </View>
+        <ScreenHeader
+          title=""
+          backLabel="Zurück"
+          onBack={() => router.back()}
+          rightActions={
+            <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel="Profil teilen">
+              <Icon name="share" color={colors.textSecondary} size={18} />
+            </Pressable>
+          }
+        />
 
         <View style={styles.heroRow}>
           <Avatar initials={p.initials} tint={p.tint} size={80} />
@@ -419,12 +422,7 @@ function DynamicPoliticianView({ profile, onBack }: { profile: BackendPolitician
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Pressable style={styles.backBtn} onPress={onBack} hitSlop={10} accessibilityRole="button">
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-        </View>
+        <ScreenHeader title="" backLabel="Zurück" onBack={onBack} />
 
         <View style={styles.heroRow}>
           <Avatar initials={profile.initials} tint={profile.tint as any} size={80} />
@@ -491,9 +489,7 @@ function DynamicPoliticianView({ profile, onBack }: { profile: BackendPolitician
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  backText: { fontSize: 14 },
+  notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 },
   name: { fontSize: 22, fontWeight: '500', letterSpacing: -0.5, lineHeight: 26, marginBottom: 4 },
   role: { fontSize: 12.5, fontWeight: '500', letterSpacing: 0.1, marginBottom: 6 },

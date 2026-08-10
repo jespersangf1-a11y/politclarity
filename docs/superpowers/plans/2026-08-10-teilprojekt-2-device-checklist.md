@@ -2,10 +2,12 @@
 
 Der Design-System-Umbau wurde per `tsc` (0 Fehler), Unit-Tests (114/114, u. a. die tone-Mapper) und ESLint (warn-only, exit 0) verifiziert — aber **nichts wurde in dieser Session auf einem Gerät gerendert**. Diese Checkliste ist für einen Menschen/Agent mit laufender App (`npx expo start`), idealerweise auf einem kleinen Gerät (iPhone-SE-Klasse) UND mit vergrößerter Systemschrift, in **Hell- und Dunkel-Modus**.
 
+**Umfang (ehrlich):** Lint-hart abgesichert (`error`) sind nur die neuen Primitives (`src/components/ui/*`) + Token-/Tone-Dateien. Auf den migrierten *Screens* wurden nur die konkret angefassten Elemente umgestellt (Haupt-Titel, Banner, Sheets, Header, die genannten Bug-Stellen); der Rest der ~738 hartkodierten `fontSize`/`borderRadius` bleibt bewusst bestehen (kein Blanket-Rewrite, E1) und wird von ESLint nur **gewarnt** (nicht geblockt), zum inkrementellen Abbau. „Token-Adoption 0→26+" heißt: das System wird jetzt genutzt — **nicht**: jede migrierte Datei ist rohwertfrei.
+
 ## Kritisch (mögliche Regressionen)
 
 - [ ] **Dark-Mode Crash-Screen (ErrorBoundary):** Im Dunkel-Modus absichtlich einen Render-Fehler auslösen → der Fallback ist **dunkel** (kein weißer Blitz), Text lesbar, „Erneut versuchen"-Button funktioniert und stellt die App wieder her.
-- [ ] **BottomSheet bei langem Inhalt:** Auf einem kleinen Gerät / mit großer Schrift die inhaltsreichen Sheets öffnen — **FocusSheet** (16 Chips), **MethodologyInfo**, **SourceTreeSheet** (viele Quellen). Der Inhalt **scrollt** innerhalb des Sheets; die Aktions-Buttons unten (Filter anwenden / Schließen) bleiben erreichbar; der Scrim oben bleibt sichtbar und **antippbar zum Schließen** (iOS hat keinen Hardware-Back).
+- [ ] **BottomSheet bei langem Inhalt:** Auf einem kleinen Gerät / mit großer Schrift die inhaltsreichen Sheets öffnen — **FocusSheet** (16 Chips), **MethodologyInfo**, **SourceTreeSheet** (viele Quellen), **CorrectionButton** (Formular mit Textfeld). Der Inhalt **scrollt** innerhalb des Sheets; die Aktions-Buttons unten (Filter anwenden / Schließen / Einreichen) bleiben erreichbar; der Scrim oben bleibt sichtbar und **antippbar zum Schließen** (iOS hat keinen Hardware-Back). Speziell **CorrectionButton mit aufgeklappter Tastatur**: Textfeld + „Einreichen" bleiben über der Tastatur erreichbar (KeyboardAvoidingView).
 - [ ] **StatusBanner-Flächen:** offline (→ error/coral), Demo-Modus (→ warn/amber), Stale-Warnung (→ warn), Diskurs-„rote Flaggen" (→ error). Jeweils die **richtige** Flächenfarbe (kein Rot/Amber auf Blau) in Hell UND Dunkel.
 
 ## Wichtig
@@ -29,4 +31,5 @@ Der Design-System-Umbau wurde per `tsc` (0 Fehler), Unit-Tests (114/114, u. a. d
 - Blanket-Normalisierung der ~738 hartkodierten `fontSize` / ~274 `borderRadius` (ESLint warnt jetzt darauf — inkrementell abbauen).
 - Voller Accessibility-Pass (Labels/Roles/State/Reduce-Motion/AA-Kontrast) — eigenes Paket.
 - Rendering-Performance/Virtualisierung — eigenes Paket.
-- `diskurs/[id]` Live-Loading-Branch hat keinen Zurück-Button (vor-bestehend, plan-fremd).
+- `diskurs/[id]` und `politician/[id]` haben im **Ladezustand** (noch) keinen Zurück-Button (vor-bestehend). `politician/[id]` wurde nachträglich auf `ScreenHeader`+`Skeleton` migriert, sodass die Header-Divergenz (zwei Zurück-Idiome) behoben ist.
+- „Unified Loading" ist nur teilweise: `akteure-list`/`medien` nutzen noch `ActivityIndicator` (plan-fremd).

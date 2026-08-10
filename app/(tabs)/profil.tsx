@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme, radii } from '@/theme/useTheme';
+import { useTheme, radii, typography } from '@/theme/useTheme';
 import { Avatar } from '@/components/Avatar';
 import { useSettingsStore } from '@/store/settingsStore';
 import { Icon } from '@/components/Icon';
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   header: { marginBottom: 22 },
-  title: { fontSize: 22, fontWeight: '500', letterSpacing: -0.5, lineHeight: 26 },
+  title: { ...typography.screenTitle },
   sub: { fontSize: 12, marginTop: 6 },
   userCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 10, marginBottom: 24 },
   userName: { fontSize: 15, fontWeight: '500' },

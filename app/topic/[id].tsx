@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Share, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, typography } from '@/theme/useTheme';
 import { topics } from '@/data/topics';
 import { useLiveTopic } from '@/hooks/useLiveTopic';
 import { LiveIndicator } from '@/components/LiveIndicator';
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   followBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
   followText: { fontSize: 12, fontWeight: '500' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
-  title: { fontSize: 26, fontWeight: '500', letterSpacing: -0.6, lineHeight: 31, marginBottom: 4, flex: 1 },
+  title: { ...typography.screenTitle, marginBottom: 4, flex: 1 },
   trendBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, marginTop: 6 },
   trendText: { fontSize: 11, fontWeight: '500', letterSpacing: 0.1 },
   sub: { fontSize: 12, fontWeight: '500', letterSpacing: 0.2, marginBottom: 14 },

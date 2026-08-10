@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, typography } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 import { diskurse } from '@/data/diskurs';
 import { MethodologyInfo } from '@/components/MethodologyInfo';
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   header: { marginBottom: 20 },
   brand: { fontSize: 11, fontWeight: '500', letterSpacing: 1.0 },
-  title: { fontSize: 28, fontWeight: '500', letterSpacing: -0.7, lineHeight: 32, marginTop: 4 },
+  title: { ...typography.screenTitle, marginTop: 4 },
   sub: { fontSize: 12.5, lineHeight: 18, marginTop: 8 },
   heroCta: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 12, marginBottom: 24 },
   heroLabel: { fontSize: 9.5, fontWeight: '500', letterSpacing: 0.6 },

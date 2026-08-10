@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Linking, Share, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, typography } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 import { diskurse } from '@/data/diskurs';
 import { DeepDiveSection } from '@/components/DeepDiveSection';
@@ -475,7 +475,7 @@ const styles = StyleSheet.create({
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   backText: { fontSize: 14 },
   eyebrow: { fontSize: 10.5, fontWeight: '500', letterSpacing: 0.6, marginBottom: 4 },
-  title: { fontSize: 28, fontWeight: '500', letterSpacing: -0.7, lineHeight: 32, marginBottom: 8 },
+  title: { ...typography.screenTitle, marginBottom: 8 },
   oneliner: { fontSize: 14, lineHeight: 20, marginBottom: 16 },
   heroCard: { padding: 14, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, marginBottom: 16 },
   heroLabel: { fontSize: 10, fontWeight: '500', letterSpacing: 0.4, marginBottom: 6 },

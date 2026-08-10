@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { View, Text, ScrollView, StyleSheet, Pressable, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, typography } from '@/theme/useTheme';
 import { rows } from '@/data/rows';
 import { topics } from '@/data/topics';
 import { Row as RowType, Topic } from '@/data/types';
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 22, gap: 12 },
   brand: { fontSize: 11, fontWeight: '500', letterSpacing: 1.4, marginBottom: 4 },
   searchBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 26, fontWeight: '500', letterSpacing: -0.6, lineHeight: 30, marginBottom: 4 },
+  title: { ...typography.screenTitle, marginBottom: 4 },
   sub: { fontSize: 11.5 },
   toggle: { flexDirection: 'row', borderRadius: 10, padding: 3, marginBottom: 14 },
   toggleBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },

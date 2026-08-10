@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useTheme } from '@/theme/useTheme';
+import { useTheme, typography } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
 import { Avatar } from '@/components/Avatar';
 import { useLiveActors } from '@/hooks/useLiveActors';
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   },
   followText: { fontSize: 12, fontWeight: '500' },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 8 },
-  title: { fontSize: 24, fontWeight: '500', letterSpacing: -0.5, lineHeight: 28, marginBottom: 3 },
+  title: { ...typography.screenTitle, marginBottom: 3 },
   role: { fontSize: 12, letterSpacing: 0.2 },
   desc: { fontSize: 14, lineHeight: 21, marginTop: 18 },
   statsRow: { flexDirection: 'row', gap: 8, marginTop: 18 },

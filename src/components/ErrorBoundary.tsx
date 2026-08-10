@@ -1,66 +1,47 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { lightColors } from '@/theme/colors';
+import { View, Text, StyleSheet } from 'react-native';
+import { useTheme } from '@/theme/useTheme';
+import { typography, spacing } from '@/theme/useTheme';
+import { Button } from './ui/Button';
 
-interface State {
-  hasError: boolean;
-  error?: Error;
+function ErrorFallback({ onReset, message }: { onReset: () => void; message?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.wrap, { backgroundColor: colors.bgPrimary }]}>
+      <View style={styles.inner}>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>Etwas ist schiefgelaufen</Text>
+        <Text style={[styles.body, { color: colors.textSecondary }]}>
+          Ein unerwarteter Fehler ist aufgetreten. Versuche es erneut.
+        </Text>
+        {message ? <Text style={[styles.dev, { color: colors.textTertiary }]}>{message}</Text> : null}
+        <Button label="Erneut versuchen" onPress={onReset} accessibilityLabel="Erneut versuchen" />
+      </View>
+    </View>
+  );
 }
 
-interface Props {
-  children: React.ReactNode;
-}
+interface State { hasError: boolean; error?: Error; }
+interface Props { children: React.ReactNode; }
 
 export class ErrorBoundary extends React.Component<Props, State> {
   state: State = { hasError: false };
-
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
-  }
-
+  static getDerivedStateFromError(error: Error): State { return { hasError: true, error }; }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    if (__DEV__) {
-      // eslint-disable-next-line no-console
-      console.error('App-Fehler:', error, info);
-    }
+    if (__DEV__) { console.error('App-Fehler:', error, info); }
   }
-
   reset = () => this.setState({ hasError: false, error: undefined });
-
   render() {
     if (this.state.hasError) {
-      return (
-        <View style={[styles.wrap, { backgroundColor: lightColors.bgPrimary }]}>
-          <View style={styles.inner}>
-            <Text style={[styles.title, { color: lightColors.textPrimary }]}>Etwas ist schiefgelaufen</Text>
-            <Text style={[styles.body, { color: lightColors.textSecondary }]}>
-              Ein unerwarteter Fehler ist aufgetreten. Versuche es erneut.
-            </Text>
-            {__DEV__ && this.state.error ? (
-              <Text style={[styles.dev, { color: lightColors.textTertiary }]}>{this.state.error.message}</Text>
-            ) : null}
-            <Pressable
-              onPress={this.reset}
-              style={[styles.btn, { backgroundColor: lightColors.textPrimary }]}
-              accessibilityRole="button"
-              accessibilityLabel="Erneut versuchen"
-            >
-              <Text style={[styles.btnText, { color: lightColors.bgPrimary }]}>Erneut versuchen</Text>
-            </Pressable>
-          </View>
-        </View>
-      );
+      return <ErrorFallback onReset={this.reset} message={__DEV__ ? this.state.error?.message : undefined} />;
     }
     return this.props.children;
   }
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },
   inner: { maxWidth: 420 },
-  title: { fontSize: 22, fontWeight: '500', letterSpacing: -0.5, marginBottom: 12 },
-  body: { fontSize: 15, lineHeight: 23, marginBottom: 16 },
-  dev: { fontSize: 12, marginBottom: 16, fontFamily: 'Courier' },
-  btn: { paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, alignSelf: 'flex-start' },
-  btnText: { fontSize: 14, fontWeight: '500' },
+  title: { ...typography.title, marginBottom: spacing.md },
+  body: { ...typography.body, marginBottom: spacing.lg },
+  dev: { ...typography.small, marginBottom: spacing.lg, fontFamily: 'Courier' },
 });

@@ -14,6 +14,7 @@ import { useLiveDataStore } from '@/store/liveDataStore';
 import { Skeleton, TileSkeleton } from '@/components/Skeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { StatusBanner } from '@/components/ui/StatusBanner';
 
 const STATUS_COLOR_KEY: Record<'bestätigt' | 'bestritten' | 'teilweise' | 'unbelegt', 'teal' | 'coral' | 'amber' | 'tertiary'> = {
   'bestätigt': 'teal',
@@ -317,14 +318,11 @@ export default function DiskursDetailScreen() {
         {d.rotFlaggen.length > 0 ? (
           <>
             <Text style={[styles.sectionTag, { color: colors.textTertiary }]}>WORAUF DU ACHTEN SOLLTEST</Text>
-            <View style={[styles.warnBox, { backgroundColor: colors.bgInfo, borderColor: colors.coral600 }]}>
-              {d.rotFlaggen.map((flag, i) => (
-                <View key={i} style={styles.warnRow}>
-                  <Text style={[styles.warnFlag, { color: colors.coral600 }]}>!</Text>
-                  <Text style={[styles.warnText, { color: colors.textPrimary }]}>{flag}</Text>
-                </View>
-              ))}
-            </View>
+            <StatusBanner
+              tone="error"
+              title="Worauf du achten solltest"
+              body={d.rotFlaggen.map((flag) => `• ${flag}`).join('\n')}
+            />
           </>
         ) : null}
 
@@ -537,10 +535,6 @@ const styles = StyleSheet.create({
   factClaim: { fontSize: 13.5, fontWeight: '500', lineHeight: 19, marginBottom: 4 },
   factDetail: { fontSize: 12, lineHeight: 17, marginBottom: 6 },
   factMeta: { fontSize: 10.5, fontStyle: 'italic' },
-  warnBox: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
-  warnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  warnFlag: { fontSize: 16, fontWeight: '700', minWidth: 14 },
-  warnText: { flex: 1, fontSize: 12.5, lineHeight: 18 },
   askBox: { padding: 14, borderRadius: 10, gap: 8 },
   askText: { fontSize: 13, lineHeight: 19 },
   mediaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12 },

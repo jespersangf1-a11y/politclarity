@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Animated } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
-import { Icon } from '@/components/Icon';
+import { StatusBanner } from '@/components/ui/StatusBanner';
 import {
   UrgencyClass, URGENCY, getFreshnessStatus, ageHuman, ageMinutes, nextScheduledCheck,
 } from '@/data/freshness';
@@ -134,23 +134,17 @@ export function StaleWarning({
   lastCheckedISO,
   urgency,
 }: { lastCheckedISO?: string; urgency: UrgencyClass }) {
-  const { colors } = useTheme();
   if (!lastCheckedISO) return null;
   const cfg = URGENCY[urgency];
   const age = ageMinutes(lastCheckedISO);
   if (age <= cfg.staleAfterMin) return null;
 
   return (
-    <View style={[styles.warn, { backgroundColor: colors.bgInfo, borderColor: colors.coral600 }]}>
-      <Icon name="alert" color={colors.coral600} size={14} />
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.warnTitle, { color: colors.coral600 }]}>Diese Daten sind älter als geplant</Text>
-        <Text style={[styles.warnText, { color: colors.textPrimary }]}>
-          Klasse „{cfg.label}" sieht eine Prüfung {cfg.checkFreq} vor. Letzter Check: {ageHuman(lastCheckedISO)}.
-          Hier könnten neue Informationen fehlen.
-        </Text>
-      </View>
-    </View>
+    <StatusBanner
+      tone="warn"
+      title="Diese Daten sind älter als geplant"
+      body={`Klasse „${cfg.label}" sieht eine Prüfung ${cfg.checkFreq} vor. Letzter Check: ${ageHuman(lastCheckedISO)}. Hier könnten neue Informationen fehlen.`}
+    />
   );
 }
 
@@ -216,9 +210,6 @@ const styles = StyleSheet.create({
   sectionAge: { fontSize: 10.5, letterSpacing: 0.2 },
   newPill: { paddingHorizontal: 5, paddingVertical: 2, borderRadius: 3, marginLeft: 4 },
   newPillText: { fontSize: 8.5, fontWeight: '700', letterSpacing: 0.5 },
-  warn: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 10, borderWidth: 1, marginVertical: 8 },
-  warnTitle: { fontSize: 12, fontWeight: '600', marginBottom: 3, letterSpacing: 0.2 },
-  warnText: { fontSize: 11.5, lineHeight: 16 },
   srcWrap: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
   srcLine: { fontSize: 10.5 },
 });

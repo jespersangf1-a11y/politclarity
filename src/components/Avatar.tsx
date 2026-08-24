@@ -32,7 +32,10 @@ export function Avatar({ initials, tint, size = 42 }: Props) {
         { width: size, height: size, borderRadius: size / 2, backgroundColor: tintBg },
       ]}
     >
-      <Text style={[styles.initials, { color: tintFg, fontSize: Math.max(11, size * 0.32) }]}>
+      <Text
+        style={[styles.initials, { color: tintFg, fontSize: Math.max(11, size * 0.32) }]}
+        maxFontSizeMultiplier={1.3}
+      >
         {initials}
       </Text>
     </View>

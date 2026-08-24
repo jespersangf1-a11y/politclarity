@@ -11,7 +11,7 @@ export function Badge({ label, tone = 'neutral' }: Props) {
   const { bg, fg } = badgeToneStyle(tone, colors);
   return (
     <View style={[styles.base, { backgroundColor: bg }]}>
-      <Text style={[styles.label, { color: fg }]}>{label}</Text>
+      <Text style={[styles.label, { color: fg }]} maxFontSizeMultiplier={1.3}>{label}</Text>
     </View>
   );
 }

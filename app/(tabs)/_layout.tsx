@@ -1,4 +1,5 @@
 import React from 'react';
+import { Text } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
@@ -20,7 +21,17 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: colors.textPrimary,
         tabBarInactiveTintColor: colors.textTertiary,
-        tabBarLabelStyle: { fontSize: 10, marginTop: 4, fontWeight: '500' },
+        // Custom label (instead of tabBarLabelStyle) so we can cap Dynamic-Type scaling —
+        // maxFontSizeMultiplier is a Text prop, not a style, so it can't go through tabBarLabelStyle.
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            style={{ fontSize: 10, marginTop: 4, fontWeight: '500', color }}
+            maxFontSizeMultiplier={1.3}
+            numberOfLines={1}
+          >
+            {children}
+          </Text>
+        ),
         tabBarIconStyle: { marginTop: -2 },
         tabBarItemStyle: { paddingTop: 0, justifyContent: 'flex-start' },
       }}

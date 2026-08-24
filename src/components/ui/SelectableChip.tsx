@@ -4,21 +4,22 @@ import { useTheme } from '@/theme/useTheme';
 import { typography, radii, spacing } from '@/theme/useTheme';
 import { haptics } from '@/utils/haptics';
 
-interface Props { label: string; selected: boolean; onPress: () => void; }
+interface Props { label: string; selected: boolean; onPress: () => void; disabled?: boolean; }
 
-export function SelectableChip({ label, selected, onPress }: Props) {
+export function SelectableChip({ label, selected, onPress, disabled }: Props) {
   const { colors } = useTheme();
-  const handle = () => { haptics.select(); onPress(); };
+  const handle = () => { if (disabled) return; haptics.select(); onPress(); };
   return (
     <Pressable
       onPress={handle}
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: !!disabled }}
       accessibilityLabel={label}
       hitSlop={6}
       style={[
         styles.base,
-        { backgroundColor: selected ? colors.textPrimary : colors.bgSecondary, borderColor: colors.borderTertiary },
+        { backgroundColor: selected ? colors.textPrimary : colors.bgSecondary, borderColor: colors.borderTertiary, opacity: disabled ? 0.4 : 1 },
       ]}
     >
       <Text style={[styles.label, { color: selected ? colors.bgPrimary : colors.textSecondary }]}>{label}</Text>

@@ -122,7 +122,8 @@ export default function NotificationsScreen() {
                       key={d.k}
                       label={d.l}
                       selected={active}
-                      onPress={() => { if (enabled) setPrefs({ digestDay: d.k }); }}
+                      disabled={!enabled}
+                      onPress={() => setPrefs({ digestDay: d.k })}
                     />
                   );
                 })}
@@ -136,7 +137,8 @@ export default function NotificationsScreen() {
                       key={h}
                       label={`${h}:00`}
                       selected={active}
-                      onPress={() => { if (enabled) setPrefs({ digestHour: h }); }}
+                      disabled={!enabled}
+                      onPress={() => setPrefs({ digestHour: h })}
                     />
                   );
                 })}

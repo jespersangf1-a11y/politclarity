@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { useRouter } from 'expo-router';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 interface LiveSession {
   id: string;
@@ -37,6 +38,7 @@ export function LiveBanner() {
   const router = useRouter();
   const [session, setSession] = useState<LiveSession | null>(getCurrentLiveSession());
   const pulse = useState(new Animated.Value(1))[0];
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     const id = setInterval(() => setSession(getCurrentLiveSession()), 60_000);
@@ -45,6 +47,10 @@ export function LiveBanner() {
 
   useEffect(() => {
     if (!session) return;
+    if (reduced) {
+      pulse.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 0.4, duration: 800, useNativeDriver: true }),
@@ -53,7 +59,7 @@ export function LiveBanner() {
     );
     loop.start();
     return () => loop.stop();
-  }, [session, pulse]);
+  }, [session, reduced, pulse]);
 
   if (!session) return null;
 

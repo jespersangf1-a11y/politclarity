@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Animated, ViewStyle, StyleProp } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 interface Props {
   height?: number;
@@ -12,8 +13,14 @@ interface Props {
 export function Skeleton({ height = 14, width = '100%', radius = 6, style }: Props) {
   const { colors } = useTheme();
   const shimmer = useRef(new Animated.Value(0.5)).current;
+  const reduced = useReducedMotion();
 
   useEffect(() => {
+    if (reduced) {
+      // Static tint, no shimmer.
+      shimmer.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(shimmer, { toValue: 1, duration: 800, useNativeDriver: true }),
@@ -22,7 +29,7 @@ export function Skeleton({ height = 14, width = '100%', radius = 6, style }: Pro
     );
     loop.start();
     return () => loop.stop();
-  }, [shimmer]);
+  }, [reduced, shimmer]);
 
   return (
     <Animated.View

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView, Animated } from 'react-n
 import { useTheme } from '@/theme/useTheme';
 import { StatusBanner } from '@/components/ui/StatusBanner';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import {
   UrgencyClass, URGENCY, getFreshnessStatus, ageHuman, ageMinutes, nextScheduledCheck,
 } from '@/data/freshness';
@@ -14,8 +15,9 @@ export function UrgencyBadge({ urgency, lastCheckedISO }: { urgency: UrgencyClas
   const cfg = URGENCY[urgency];
 
   const pulse = React.useRef(new Animated.Value(1)).current;
+  const reduced = useReducedMotion();
   React.useEffect(() => {
-    if (urgency === 'realtime') {
+    if (urgency === 'realtime' && !reduced) {
       const loop = Animated.loop(
         Animated.sequence([
           Animated.timing(pulse, { toValue: 0.4, duration: 800, useNativeDriver: true }),
@@ -25,7 +27,8 @@ export function UrgencyBadge({ urgency, lastCheckedISO }: { urgency: UrgencyClas
       loop.start();
       return () => loop.stop();
     }
-  }, [urgency, pulse]);
+    pulse.setValue(1);
+  }, [urgency, reduced, pulse]);
 
   const dotColor =
     cfg.color === 'red' ? colors.live :

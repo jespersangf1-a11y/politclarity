@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { useLiveDataStore } from '@/store/liveDataStore';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 interface Props {
   compact?: boolean;
@@ -24,9 +25,10 @@ export function LiveIndicator({ compact = false, onPress }: Props) {
   const lastBulkFetchAt = useLiveDataStore((s) => s.lastBulkFetchAt);
 
   const pulse = useRef(new Animated.Value(1)).current;
+  const reduced = useReducedMotion();
 
   useEffect(() => {
-    if (refreshing) {
+    if (refreshing && !reduced) {
       const loop = Animated.loop(
         Animated.sequence([
           Animated.timing(pulse, { toValue: 0.3, duration: 500, useNativeDriver: true }),
@@ -38,7 +40,7 @@ export function LiveIndicator({ compact = false, onPress }: Props) {
     } else {
       pulse.setValue(1);
     }
-  }, [refreshing, pulse]);
+  }, [refreshing, reduced, pulse]);
 
   const status: 'live' | 'syncing' | 'offline' =
     refreshing ? 'syncing' :

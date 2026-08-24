@@ -30,7 +30,8 @@ export function SectionGroup({ title, badge, defaultOpen = false, hint, children
         onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${title}, ${open ? 'eingeklappt' : 'ausklappen'}`}
+        accessibilityLabel={title}
+        accessibilityHint="Zum Aus-/Einklappen doppeltippen"
         style={({ pressed }) => [styles.header, { backgroundColor: pressed ? colors.bgSecondary : 'transparent' }]}
       >
         <View style={{ flex: 1 }}>

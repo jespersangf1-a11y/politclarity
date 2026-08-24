@@ -11,9 +11,19 @@ interface Props {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  /** Icons are decorative by default (hidden from screen readers). Pass `accessible` + `accessibilityLabel` to opt a specific icon back in when it is the sole meaning carrier. */
+  accessible?: boolean;
+  accessibilityLabel?: string;
 }
 
-export function Icon({ name, size = 18, color = 'currentColor', strokeWidth = 1.8 }: Props) {
+export function Icon({
+  name,
+  size = 18,
+  color = 'currentColor',
+  strokeWidth = 1.8,
+  accessible = false,
+  accessibilityLabel,
+}: Props) {
   const props = {
     width: size,
     height: size,
@@ -23,6 +33,9 @@ export function Icon({ name, size = 18, color = 'currentColor', strokeWidth = 1.
     strokeWidth,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
+    accessible,
+    accessibilityLabel,
+    importantForAccessibility: (accessible ? 'yes' : 'no-hide-descendants') as 'yes' | 'no-hide-descendants',
   };
   switch (name) {
     case 'back':

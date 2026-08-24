@@ -7,16 +7,27 @@ import { Trend } from '@/data/types';
 interface Props {
   trend?: Trend;
   size?: number;
+  /** Decorative by default (hidden from screen readers). Pass `accessible` + `accessibilityLabel` to opt back in when the arrow is the sole meaning carrier. */
+  accessible?: boolean;
+  accessibilityLabel?: string;
 }
 
-export function TrendArrow({ trend, size = 12 }: Props) {
+export function TrendArrow({ trend, size = 12, accessible = false, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   if (!trend) return null;
   const color =
     trend === 'up' ? colors.textInfo : trend === 'down' ? colors.coral600 : colors.textTertiary;
   return (
     <View style={styles.wrap}>
-      <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 12 12"
+        fill="none"
+        accessible={accessible}
+        accessibilityLabel={accessibilityLabel}
+        importantForAccessibility={accessible ? 'yes' : 'no-hide-descendants'}
+      >
         {trend === 'up' && (
           <Path d="M2 9 6 4 10 9" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         )}

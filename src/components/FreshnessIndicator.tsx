@@ -173,12 +173,18 @@ export function SourceFreshness({
     status === 'aging' ? colors.amber600 :
     colors.coral600;
 
+  const statusWord =
+    status === 'fresh' ? 'frisch' :
+    status === 'aging' ? 'alternd' :
+    'veraltet';
+
   return (
     <View style={styles.srcWrap}>
       <View style={[styles.smallDot, { backgroundColor: color }]} />
       <Text style={[styles.srcLine, { color: colors.textTertiary }]}>
         Verifiziert {ageHuman(lastVerifiedISO)}
         {targetDays ? ` · Prüf-Intervall ${targetDays} d` : ''}
+        {` · ${statusWord}`}
       </Text>
     </View>
   );

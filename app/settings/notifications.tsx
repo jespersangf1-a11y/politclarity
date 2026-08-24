@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, Switch, Pressable } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
 import { useSettingsStore } from '@/store/settingsStore';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 const DAYS: Array<{ k: 'mon'|'tue'|'wed'|'thu'|'fri'|'sat'|'sun'; l: string }> = [
   { k: 'mon', l: 'Mo' }, { k: 'tue', l: 'Di' }, { k: 'wed', l: 'Mi' },
@@ -109,20 +110,12 @@ export default function NotificationsScreen() {
                 {DAYS.map((d) => {
                   const active = prefs.digestDay === d.k;
                   return (
-                    <Pressable
+                    <SelectableChip
                       key={d.k}
-                      onPress={() => setPrefs({ digestDay: d.k })}
-                      disabled={!enabled}
-                      style={({ pressed }) => [
-                        styles.dayChip,
-                        {
-                          backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                          borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.dayText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>{d.l}</Text>
-                    </Pressable>
+                      label={d.l}
+                      selected={active}
+                      onPress={() => { if (enabled) setPrefs({ digestDay: d.k }); }}
+                    />
                   );
                 })}
               </View>
@@ -131,21 +124,12 @@ export default function NotificationsScreen() {
                 {[7, 8, 12, 18].map((h) => {
                   const active = prefs.digestHour === h;
                   return (
-                    <Pressable
+                    <SelectableChip
                       key={h}
-                      onPress={() => setPrefs({ digestHour: h })}
-                      disabled={!enabled}
-                      style={({ pressed }) => [
-                        styles.dayChip,
-                        {
-                          backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                          borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                          minWidth: 56,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.dayText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>{h}:00</Text>
-                    </Pressable>
+                      label={`${h}:00`}
+                      selected={active}
+                      onPress={() => { if (enabled) setPrefs({ digestHour: h }); }}
+                    />
                   );
                 })}
               </View>
@@ -184,8 +168,6 @@ const styles = StyleSheet.create({
   toggleDesc: { fontSize: 12, lineHeight: 17 },
   subLabel: { fontSize: 10, fontWeight: '500', letterSpacing: 0.4, marginTop: 14, marginBottom: 8 },
   daysRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  dayChip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, minWidth: 38, alignItems: 'center' },
-  dayText: { fontSize: 12, fontWeight: '500' },
   list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10 },
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12 },
   typeLabel: { fontSize: 13, fontWeight: '500', marginBottom: 2 },

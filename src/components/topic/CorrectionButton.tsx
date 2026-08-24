@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, TextInput, Alert, ScrollView, Keyboa
 import { useTheme } from '@/theme/useTheme';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/Icon';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 interface Props {
   topicId: string;
@@ -59,19 +60,7 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
               {REASONS.map((r) => {
                 const active = reason === r;
                 return (
-                  <Pressable
-                    key={r}
-                    onPress={() => setReason(r)}
-                    style={({ pressed }) => [
-                      styles.reasonChip,
-                      {
-                        borderColor: active ? colors.borderInfo : colors.borderTertiary,
-                        backgroundColor: active ? colors.bgInfo : pressed ? colors.bgSecondary : 'transparent',
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.reasonText, { color: active ? colors.textInfo : colors.textPrimary }]}>{r}</Text>
-                  </Pressable>
+                  <SelectableChip key={r} label={r} selected={active} onPress={() => setReason(r)} />
                 );
               })}
             </View>
@@ -105,8 +94,6 @@ const styles = StyleSheet.create({
   subtle: { fontSize: 12, lineHeight: 17, marginBottom: 18 },
   label: { fontSize: 10, fontWeight: '500', letterSpacing: 0.4, marginTop: 8, marginBottom: 8 },
   reasonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reasonChip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
-  reasonText: { fontSize: 12, fontWeight: '500' },
   input: { minHeight: 90, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, fontSize: 13, lineHeight: 18, textAlignVertical: 'top' },
   buttonRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
   cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, alignItems: 'center' },

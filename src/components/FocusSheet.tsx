@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Icon } from '@/components/Icon';
 import { useFocusStore, ThemenBereich, QuellenTyp } from '@/store/focusStore';
 import { haptics } from '@/utils/haptics';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 const THEMEN: { key: ThemenBereich; label: string }[] = [
   { key: 'soziales', label: 'Soziales & Arbeit' },
@@ -69,20 +69,7 @@ export function FocusSheet({ visible, onClose }: Props) {
               {THEMEN.map((t) => {
                 const active = themen.includes(t.key);
                 return (
-                  <Pressable
-                    key={t.key}
-                    onPress={() => { haptics.select(); toggleThema(t.key); }}
-                    style={({ pressed }) => [
-                      styles.chip,
-                      {
-                        backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                        borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                      },
-                    ]}
-                  >
-                    {active ? <Icon name="check" color={colors.bgPrimary} size={11} /> : null}
-                    <Text style={[styles.chipText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>{t.label}</Text>
-                  </Pressable>
+                  <SelectableChip key={t.key} label={t.label} selected={active} onPress={() => toggleThema(t.key)} />
                 );
               })}
             </View>
@@ -92,20 +79,7 @@ export function FocusSheet({ visible, onClose }: Props) {
               {QUELLEN.map((q) => {
                 const active = quellen.includes(q.key);
                 return (
-                  <Pressable
-                    key={q.key}
-                    onPress={() => { haptics.select(); toggleQuelle(q.key); }}
-                    style={({ pressed }) => [
-                      styles.chip,
-                      {
-                        backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                        borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                      },
-                    ]}
-                  >
-                    {active ? <Icon name="check" color={colors.bgPrimary} size={11} /> : null}
-                    <Text style={[styles.chipText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>{q.label}</Text>
-                  </Pressable>
+                  <SelectableChip key={q.key} label={q.label} selected={active} onPress={() => toggleQuelle(q.key)} />
                 );
               })}
             </View>
@@ -132,8 +106,6 @@ const styles = StyleSheet.create({
   resetText: { fontSize: 11.5, fontWeight: '500' },
   sectionLabel: { fontSize: 10, fontWeight: '600', letterSpacing: 0.5, marginBottom: 10 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
-  chipText: { fontSize: 12, fontWeight: '500' },
   applyBtn: { padding: 14, borderRadius: 10, alignItems: 'center', marginTop: 22 },
   applyText: { fontSize: 13.5, fontWeight: '500' },
 });

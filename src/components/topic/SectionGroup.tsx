@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { Icon } from '@/components/Icon';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -18,9 +19,10 @@ interface Props {
 export function SectionGroup({ title, badge, defaultOpen = false, hint, children }: Props) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(defaultOpen);
+  const reduced = useReducedMotion();
 
   const toggle = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (!reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setOpen((v) => !v);
   };
 

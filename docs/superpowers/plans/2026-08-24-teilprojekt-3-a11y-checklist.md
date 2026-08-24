@@ -13,7 +13,8 @@ Der a11y-Pass wurde per `tsc` (0 Fehler), Unit-Test (`contrastRatio`, 116/116) u
 
 - [ ] **Chips** (Benachrichtigungen Wochentag/Stunde, Korrektur-Gründe, Fokus Themen/Quellen): jeder Chip kündigt **Label + ausgewählt/nicht ausgewählt** an; Auswahl feuert Haptik + toggelt.
 - [ ] **Deaktivierte Digest-Chips:** Wenn Push global AUS ist, kündigen die Wochentag/Stunde-Chips als **deaktiviert** an, feuern **keine** Haptik und lösen nichts aus (gedimmt).
-- [ ] **Folgen-Toggle** (Thema + Akteur): kündigt als **Button mit ausgewähltem State** + richtigem Label an („Thema folgen"/„nicht mehr folgen", analog Akteur); Haptik feuert auf beiden. (Hinweis: der Akteur-Folgen-Button ist NEU — vorher gab es keinen; er nutzt den bestehenden `toggleActor`-Store.)
+- [ ] **Folgen-Toggle** (Thema + Akteur): kündigt als **Button mit ausgewähltem State** + richtigem Label an („Thema folgen"/„nicht mehr folgen", analog Akteur); Haptik feuert auf beiden. (Hinweis: der Akteur-Folgen-Button ist NEU.)
+- [ ] **Ende-zu-Ende Folgen:** ein Thema UND einen Akteur folgen → **Folgen-Tab** öffnen → beide erscheinen in der Liste (der Tab liest jetzt Live-Daten statt der zuvor leeren statischen Maps; Pull-to-Refresh lädt neu).
 - [ ] **Switches** (Benachrichtigungen): jeder Schalter kündigt seinen **Namen** (Zeilentitel) an, nicht nur „Schalter, an/aus".
 - [ ] **Suchfeld** kündigt „Suche nach Themen und Akteuren" + Rolle Suche an; **Korrektur-Textfeld** kündigt „Details zur Korrektur" an.
 - [ ] **Listen-Zeilen/Karten** (Suchergebnisse, Akteur-/Quellen-/Related-Rows, Diskurs-Karten) werden als **Button** angesagt; kein „größer-als" wird vorgelesen (das `›` ist dekorativ).
@@ -35,3 +36,12 @@ Der a11y-Pass wurde per `tsc` (0 Fehler), Unit-Test (`contrastRatio`, 116/116) u
 - Vollständiger Dynamic-Type-/`allowFontScaling`-Audit; Fokus-Order/`accessibilityViewIsModal` außerhalb der T2-`BottomSheet`s.
 - Weitere icon-only Buttons außerhalb der geprüften Fläche (falls vorhanden).
 - `FilterChips` + Theme-Radiogruppe waren bereits korrekt (nicht angefasst).
+- **Kontrast auf `bgTertiary`** (der hellste dunkle Pressed-State-Untergrund) ist bewusst NICHT garantiert (`textTertiary` ≈ 4,3-4,5:1 dort) — nur transient beim Drücken sichtbar. Persistente Flächen (`bgPrimary`/`bgCanvas`/`bgSecondary`) sind AA-abgesichert.
+- **`medien.tsx`/`bibliothek.tsx`-Chips** nutzen noch hand-gerollte Chips (bräuchten `SelectableChip` mit Icon-/Size-Support) — nächster Schritt.
+
+## Visuelle Regression (durch die Chip-Konsolidierung)
+
+Die Umstellung auf `SelectableChip` ist auch eine visuelle Änderung — kurz gegenprüfen:
+- [ ] Fokus-Chips: früher mit Häkchen-Icon bei Auswahl, jetzt gefüllt (ohne Häkchen) — akzeptabel?
+- [ ] Korrektur-Grund-Chips: früher blauer Akzent (`bgInfo`), jetzt monochrom gefüllt — akzeptabel?
+- [ ] Nicht ausgewählte Chips: früher transparent, jetzt `bgSecondary`-gefüllt.

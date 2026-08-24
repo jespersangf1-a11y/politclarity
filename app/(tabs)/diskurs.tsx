@@ -111,6 +111,8 @@ export default function DiskursTab() {
           <Pressable
             key={d.id}
             onPress={() => router.push(`/diskurs/${d.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.title}, ${d.summary}`}
             style={({ pressed }) => [
               styles.diskursCard,
               { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },
@@ -151,6 +153,8 @@ export default function DiskursTab() {
           <Pressable
             key={d.id}
             onPress={() => router.push(`/diskurs/${d.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.title}, ${d.oneliner}`}
             style={({ pressed }) => [
               styles.diskursCard,
               { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },
@@ -195,6 +199,8 @@ export default function DiskursTab() {
           <Pressable
             key={a.id}
             onPress={() => router.push('/medien')}
+            accessibilityRole="button"
+            accessibilityLabel={`${a.title}, ${a.oneSentence}`}
             style={({ pressed }) => [
               styles.medCard,
               { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary },

@@ -58,6 +58,8 @@ export default function ActorProfileScreen() {
           {liveActor.source?.url ? (
             <Pressable
               onPress={() => Linking.openURL(liveActor.source.url!).catch(() => {})}
+              accessibilityRole="button"
+              accessibilityLabel={`Quelle: ${liveActor.source.name}`}
               style={{ marginTop: 22, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderTertiary }}
             >
               <Text style={{ fontSize: 11, letterSpacing: 0.4, color: colors.textTertiary, marginBottom: 4 }}>QUELLE</Text>

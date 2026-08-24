@@ -70,6 +70,8 @@ export default function SucheScreen() {
             style={[styles.input, { color: colors.textPrimary }]}
             autoCorrect={false}
             returnKeyType="search"
+            accessibilityLabel="Suche nach Themen und Akteuren"
+            accessibilityRole="search"
           />
           {query.length > 0 ? (
             <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Löschen">
@@ -153,6 +155,8 @@ function ResultRow({ title, sub, onPress }: { title: string; sub: string; onPres
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${sub}`}
       style={({ pressed }) => [
         styles.resultRow,
         { backgroundColor: pressed ? colors.bgSecondary : 'transparent', borderBottomColor: colors.borderTertiary },

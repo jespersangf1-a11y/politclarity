@@ -72,6 +72,7 @@ export function CorrectionButton({ topicId, topicTitle }: Props) {
               placeholder="Was stimmt nicht? Verweis auf Quelle, Korrektur, Hinweis..."
               placeholderTextColor={colors.textTertiary}
               style={[styles.input, { color: colors.textPrimary, backgroundColor: colors.bgSecondary, borderColor: colors.borderTertiary }]}
+              accessibilityLabel="Details zur Korrektur"
             />
             <View style={styles.buttonRow}>
               <Pressable onPress={() => setOpen(false)} style={[styles.cancelBtn, { borderColor: colors.borderTertiary }]}>

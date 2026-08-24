@@ -39,7 +39,12 @@ export default function NotificationsScreen() {
               Wir benachrichtigen nur bei substantiellen Änderungen, nicht bei jedem Update.
             </Text>
           </View>
-          <Switch value={enabled} onValueChange={setEnabled} trackColor={{ true: colors.textInfo, false: colors.borderSecondary }} />
+          <Switch
+            value={enabled}
+            onValueChange={setEnabled}
+            trackColor={{ true: colors.textInfo, false: colors.borderSecondary }}
+            accessibilityLabel="Push für abonnierte Themen"
+          />
         </View>
 
         <Text style={[styles.tag, { color: colors.textTertiary }]}>NACHRICHTEN-LOGIK</Text>
@@ -56,6 +61,7 @@ export default function NotificationsScreen() {
               onValueChange={(v) => setPrefs({ substantialOnly: v })}
               disabled={!enabled}
               trackColor={{ true: colors.textInfo, false: colors.borderSecondary }}
+              accessibilityLabel="Nur substantielle Änderungen"
             />
           </View>
         </View>
@@ -82,6 +88,7 @@ export default function NotificationsScreen() {
                 onValueChange={(v) => setPrefs({ types: { [t.k]: v } as any })}
                 disabled={!enabled}
                 trackColor={{ true: colors.textInfo, false: colors.borderSecondary }}
+                accessibilityLabel={t.l}
               />
             </View>
           ))}
@@ -101,6 +108,7 @@ export default function NotificationsScreen() {
               onValueChange={(v) => setPrefs({ weeklyDigest: v })}
               disabled={!enabled}
               trackColor={{ true: colors.textInfo, false: colors.borderSecondary }}
+              accessibilityLabel="Wochen-Zusammenfassung"
             />
           </View>
           {prefs.weeklyDigest ? (

@@ -214,10 +214,15 @@ export default function TopicDetailScreen() {
                 <Pressable
                   key={i}
                   onPress={() => router.push(`/actor/${p.actorId}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${p.actor}, ${p.position}`}
                   style={({ pressed }) => [styles.actorRow, { backgroundColor: pressed ? colors.bgSecondary : 'transparent', borderBottomColor: colors.borderTertiary, borderBottomWidth: i < topic.actorPositions.length - 1 ? StyleSheet.hairlineWidth : 0 }]}
                 >
                   <View style={styles.actorRowHeader}>
-                    <Text style={[styles.actorRowName, { color: colors.textPrimary }]}>{p.actor} ›</Text>
+                    <View style={styles.actorRowNameWrap}>
+                      <Text style={[styles.actorRowName, { color: colors.textPrimary }]}>{p.actor}</Text>
+                      <Icon name="chevron" color={colors.textTertiary} size={11} />
+                    </View>
                     <PositionBadge stance={p.stance} />
                   </View>
                   <Text style={[styles.actorRowPos, { color: colors.textSecondary }]}>{p.position}</Text>
@@ -327,6 +332,8 @@ export default function TopicDetailScreen() {
                   <Pressable
                     key={i}
                     onPress={() => setActiveSource(q)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quelle: ${q.title}${q.date ? ', ' + q.date : ''}`}
                     style={({ pressed }) => [styles.sourceRow, { backgroundColor: pressed ? colors.bgSecondary : 'transparent', marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 6 }]}
                   >
                     <View style={{ flex: 1 }}>
@@ -359,7 +366,13 @@ export default function TopicDetailScreen() {
                 const rt = topics[rid];
                 if (!rt) return null;
                 return (
-                  <Pressable key={rid} onPress={() => router.push(`/topic/${rid}`)} style={({ pressed }) => [styles.relatedCard, { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary }]}>
+                  <Pressable
+                    key={rid}
+                    onPress={() => router.push(`/topic/${rid}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${rt.title}, ${rt.juris}`}
+                    style={({ pressed }) => [styles.relatedCard, { backgroundColor: pressed ? colors.bgSecondary : colors.bgPrimary, borderColor: colors.borderTertiary }]}
+                  >
                     <Text style={[styles.relatedJuris, { color: colors.textTertiary }]}>{rt.juris}</Text>
                     <Text style={[styles.relatedTitle, { color: colors.textPrimary }]} numberOfLines={2}>{rt.title}</Text>
                     <Text style={[styles.relatedStatus, { color: colors.textSecondary }]} numberOfLines={2}>{rt.statusSentence.split('.')[0]}.</Text>
@@ -433,6 +446,7 @@ const styles = StyleSheet.create({
   timelineText: { fontSize: 13, flex: 1, lineHeight: 18 },
   actorRow: { paddingVertical: 12, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 6 },
   actorRowHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  actorRowNameWrap: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   actorRowName: { fontSize: 13, fontWeight: '500' },
   actorRowPos: { fontSize: 12.5, lineHeight: 18 },
   streitRow: { paddingVertical: 10 },

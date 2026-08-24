@@ -71,7 +71,7 @@ function SettingRow({
     <Tag
       onPress={onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={title}
+      accessibilityLabel={`${title}${value ? ', ' + value : ''}`}
       style={({ pressed }: { pressed?: boolean }) => [
         styles.row,
         {

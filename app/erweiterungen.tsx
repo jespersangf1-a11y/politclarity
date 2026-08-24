@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/useTheme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Icon } from '@/components/Icon';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 export default function ErweiterungenScreen() {
   const { colors } = useTheme();
@@ -55,26 +56,14 @@ export default function ErweiterungenScreen() {
               />
               <Text style={[styles.subLabel, { color: colors.textTertiary }]}>FREQUENZ</Text>
               <View style={styles.choices}>
-                {(['wochen', 'tag', 'event'] as const).map((f) => {
-                  const active = frequency === f;
-                  return (
-                    <Pressable
-                      key={f}
-                      onPress={() => setFrequency(f)}
-                      style={({ pressed }) => [
-                        styles.chip,
-                        {
-                          backgroundColor: active ? colors.textPrimary : pressed ? colors.bgTertiary : colors.bgPrimary,
-                          borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                        },
-                      ]}
-                    >
-                      <Text style={[styles.chipText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>
-                        {f === 'wochen' ? 'Wöchentlich' : f === 'tag' ? 'Täglich (Mo–Fr)' : 'Ereignisbasiert'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {(['wochen', 'tag', 'event'] as const).map((f) => (
+                  <SelectableChip
+                    key={f}
+                    label={f === 'wochen' ? 'Wöchentlich' : f === 'tag' ? 'Täglich (Mo–Fr)' : 'Ereignisbasiert'}
+                    selected={frequency === f}
+                    onPress={() => setFrequency(f)}
+                  />
+                ))}
               </View>
               <Pressable
                 onPress={subscribe}
@@ -151,8 +140,6 @@ const styles = StyleSheet.create({
   subLabel: { fontSize: 10, fontWeight: '500', letterSpacing: 0.4, marginTop: 14, marginBottom: 6 },
   input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 10, fontSize: 13 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
-  chipText: { fontSize: 12, fontWeight: '500' },
   submitBtn: { padding: 12, borderRadius: 10, alignItems: 'center', marginTop: 14 },
   submitText: { fontSize: 13, fontWeight: '500' },
   codeBox: { padding: 10, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, marginTop: 10, gap: 4 },

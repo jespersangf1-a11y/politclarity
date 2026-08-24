@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { foerderungen, Foerderung } from '@/data/foerderungen';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 const STATUS_LABELS: Record<Foerderung['status'], string> = {
   aktiv: 'Aktiv',
@@ -35,26 +36,14 @@ export default function FoerderungenScreen() {
         <ScreenHeader title="Förderungs-Tracker" subtitle="Wer bekommt wieviel Geld vom Staat" />
 
         <View style={styles.tabs}>
-          {(['alle', 'aktiv', 'beschlossen', 'beantragt', 'auslaufend'] as const).map((k) => {
-            const active = filter === k;
-            return (
-              <Pressable
-                key={k}
-                onPress={() => setFilter(k)}
-                style={({ pressed }) => [
-                  styles.tab,
-                  {
-                    backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                    borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                  },
-                ]}
-              >
-                <Text style={[styles.tabText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>
-                  {k === 'alle' ? 'Alle' : STATUS_LABELS[k]}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {(['alle', 'aktiv', 'beschlossen', 'beantragt', 'auslaufend'] as const).map((k) => (
+            <SelectableChip
+              key={k}
+              label={k === 'alle' ? 'Alle' : STATUS_LABELS[k]}
+              selected={filter === k}
+              onPress={() => setFilter(k)}
+            />
+          ))}
         </View>
 
         <Text style={[styles.count, { color: colors.textTertiary }]}>{filtered.length} {filtered.length === 1 ? 'Förderung' : 'Förderungen'}</Text>
@@ -100,8 +89,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
-  tab: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
-  tabText: { fontSize: 12, fontWeight: '500' },
   count: { fontSize: 11, marginBottom: 12, letterSpacing: 0.2 },
   card: { borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: StyleSheet.hairlineWidth },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },

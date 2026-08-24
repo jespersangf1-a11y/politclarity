@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { laendervergleiche } from '@/data/laendervergleich';
+import { SelectableChip } from '@/components/ui/SelectableChip';
 
 export default function LaendervergleichScreen() {
   const { colors } = useTheme();
@@ -18,24 +19,9 @@ export default function LaendervergleichScreen() {
         <ScreenHeader title="Andere-Länder-Vergleich" subtitle="Wie regeln das andere?" />
 
         <View style={styles.tabs}>
-          {laendervergleiche.map((c, i) => {
-            const active = i === topicIdx;
-            return (
-              <Pressable
-                key={i}
-                onPress={() => setTopicIdx(i)}
-                style={({ pressed }) => [
-                  styles.tab,
-                  {
-                    backgroundColor: active ? colors.textPrimary : pressed ? colors.bgSecondary : 'transparent',
-                    borderColor: active ? colors.textPrimary : colors.borderTertiary,
-                  },
-                ]}
-              >
-                <Text style={[styles.tabText, { color: active ? colors.bgPrimary : colors.textPrimary }]}>{c.topic}</Text>
-              </Pressable>
-            );
-          })}
+          {laendervergleiche.map((c, i) => (
+            <SelectableChip key={i} label={c.topic} selected={i === topicIdx} onPress={() => setTopicIdx(i)} />
+          ))}
         </View>
 
         <Text style={[styles.q, { color: colors.textPrimary }]}>{cmp.question}</Text>
@@ -87,8 +73,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 18, flexWrap: 'wrap' },
-  tab: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1 },
-  tabText: { fontSize: 12, fontWeight: '500' },
   q: { fontSize: 18, fontWeight: '500', lineHeight: 24, marginBottom: 16, letterSpacing: -0.3 },
   list: { gap: 10, marginBottom: 18 },
   row: { flexDirection: 'row', gap: 12, padding: 12, borderRadius: 10 },

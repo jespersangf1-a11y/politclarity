@@ -157,7 +157,7 @@ export default function DiskursDetailScreen() {
           backLabel="Zurück"
           onBack={() => router.back()}
           rightActions={
-            <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button">
+            <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel="Diskurs teilen">
               <Icon name="share" color={colors.textSecondary} size={18} />
             </Pressable>
           }

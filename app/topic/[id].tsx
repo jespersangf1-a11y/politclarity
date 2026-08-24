@@ -117,7 +117,7 @@ export default function TopicDetailScreen() {
           rightActions={
             <>
               <LiveIndicator compact onPress={() => live.refresh()} />
-              <Pressable onPress={onShare} hitSlop={10} style={styles.iconBtn}>
+              <Pressable onPress={onShare} hitSlop={10} accessibilityRole="button" accessibilityLabel="Thema teilen" style={styles.iconBtn}>
                 <Icon name="share" color={colors.textSecondary} size={18} />
               </Pressable>
               <FollowButton following={followed} onPress={() => toggleTopic(topic.id)} entity="thema" />

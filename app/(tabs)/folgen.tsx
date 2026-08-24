@@ -4,8 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
 import { useFollowStore } from '@/store/followStore';
-import { topics } from '@/data/topics';
-import { actors } from '@/data/actors';
+import { useLiveDataStore } from '@/store/liveDataStore';
+import { useLiveAll } from '@/hooks/useLiveAll';
+import { useLiveActors } from '@/hooks/useLiveActors';
+import type { Topic } from '@/data/types';
 import { Avatar } from '@/components/Avatar';
 import { EmptyState } from '@/components/EmptyState';
 
@@ -15,23 +17,42 @@ export default function FolgenScreen() {
   const topicSet = useFollowStore((s) => s.topics);
   const actorSet = useFollowStore((s) => s.actors);
   const hydrated = useFollowStore((s) => s.hydrated);
+
+  // Folgen listet Live-Daten: Themen aus dem liveDataStore (befüllt via
+  // useLiveAll, geteilt mit der Übersicht), Akteure aus useLiveActors. Beide
+  // Quellen ersetzen die früheren statischen `@/data/topics` / `@/data/actors`
+  // Maps, die seit dem Live-Backend-Umstieg (T1b) leer sind.
+  const live = useLiveAll();
+  const liveTopicsMap = useLiveDataStore((s) => s.topics);
+  const bulkFetchStatus = useLiveDataStore((s) => s.bulkFetchStatus);
+  const { actors: liveActorsList, loading: actorsLoading, refresh: refreshActors } = useLiveActors();
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
-  }, []);
+    Promise.all([live.refresh(), refreshActors()]).finally(() => setRefreshing(false));
+  }, [live, refreshActors]);
 
+  // Ids, die (noch) nicht auflösen, werden ausgeblendet statt kaputt gerendert —
+  // z.B. veraltete statische Seed-Follows aus followStore.ts, die es im
+  // Live-Backend nicht (mehr) gibt.
   const tList = useMemo(
-    () => Array.from(topicSet).map((id) => topics[id]).filter((t): t is NonNullable<typeof t> => Boolean(t)),
-    [topicSet]
+    () => Array.from(topicSet).map((id) => liveTopicsMap[id]).filter((t): t is Topic => Boolean(t)),
+    [topicSet, liveTopicsMap]
   );
-  const aList = useMemo(
-    () => Array.from(actorSet).map((id) => actors[id]).filter((a): a is NonNullable<typeof a> => Boolean(a)),
-    [actorSet]
-  );
+  const aList = useMemo(() => {
+    const byId = new Map(liveActorsList.map((a) => [a.id, a]));
+    return Array.from(actorSet).map((id) => byId.get(id)).filter((a): a is NonNullable<typeof a> => Boolean(a));
+  }, [actorSet, liveActorsList]);
 
-  const isEmpty = hydrated && tList.length === 0 && aList.length === 0;
+  // Solange gefolgte Ids noch nicht gegen die Live-Quellen aufgelöst werden
+  // konnten (erster Fetch nach Kaltstart läuft noch), NICHT den "nichts
+  // abonniert"-Leerzustand zeigen — sonst wirkt es so, als seien Follows weg.
+  const stillResolving =
+    (topicSet.size > tList.length && bulkFetchStatus !== 'success' && bulkFetchStatus !== 'error') ||
+    (actorSet.size > aList.length && actorsLoading);
+
+  const isEmpty = hydrated && !stillResolving && tList.length === 0 && aList.length === 0;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
@@ -45,7 +66,7 @@ export default function FolgenScreen() {
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Folgen</Text>
           <Text style={[styles.sub, { color: colors.textTertiary }]}>
-            {hydrated
+            {hydrated && !stillResolving
               ? `${tList.length} Themen, ${aList.length} Akteure`
               : 'Wird geladen…'}
           </Text>
@@ -113,7 +134,7 @@ export default function FolgenScreen() {
                   },
                 ]}
               >
-                <Avatar initials={a.initials} tint={a.tint} size={36} />
+                <Avatar initials={a.initials} tint={a.tint as any} size={36} />
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                     {a.name}

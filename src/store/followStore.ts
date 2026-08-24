@@ -24,8 +24,11 @@ async function persist(topics: Set<string>, actors: Set<string>) {
 }
 
 export const useFollowStore = create<FollowState>((set, get) => ({
-  topics: new Set(['buergergeld', 'klimaurteil']),
-  actors: new Set(['spd']),
+  // Kein Seed mehr: 'buergergeld'/'klimaurteil'/'spd' waren Ids aus der
+  // statischen Demo-Ära (vor T1b) und lösen gegen das Live-Backend nie auf —
+  // ein frischer Nutzer startet jetzt leer statt mit kaputten Follows.
+  topics: new Set<string>(),
+  actors: new Set<string>(),
   hydrated: false,
   toggleTopic: (id) => {
     const next = new Set(get().topics);

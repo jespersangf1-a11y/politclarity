@@ -7,21 +7,31 @@ import { Avatar } from '@/components/Avatar';
 import { useLiveActors } from '@/hooks/useLiveActors';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { useFollowStore } from '@/store/followStore';
+import { FollowButton } from '@/components/ui/FollowButton';
 
 export default function ActorProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors } = useTheme();
   const router = useRouter();
+  const isFollowingActor = useFollowStore((s) => s.isFollowingActor);
+  const toggleActor = useFollowStore((s) => s.toggleActor);
 
   const { actors: liveList, loading: liveLoading } = useLiveActors();
   const liveActor = useMemo(() => liveList.find((x) => x.id === id), [liveList, id]);
 
   if (liveActor) {
     // Live-Akteur aus Backend rendern (Parteien, Ministerien, Institutionen)
+    const followed = isFollowingActor(liveActor.id);
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <ScreenHeader title="" backLabel="Zurück" onBack={() => router.back()} />
+          <ScreenHeader
+            title=""
+            backLabel="Zurück"
+            onBack={() => router.back()}
+            rightActions={<FollowButton following={followed} onPress={() => toggleActor(liveActor.id)} entity="akteur" />}
+          />
           <View style={styles.hero}>
             <Avatar initials={liveActor.initials} tint={liveActor.tint as any} size={64} />
             <View style={{ flex: 1 }}>

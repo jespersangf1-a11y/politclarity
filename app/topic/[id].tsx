@@ -33,7 +33,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import type { Quelle } from '@/data/types';
 import { useSettingsStore } from '@/store/settingsStore';
-import { haptics } from '@/utils/haptics';
+import { FollowButton } from '@/components/ui/FollowButton';
 
 export default function TopicDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -120,14 +120,7 @@ export default function TopicDetailScreen() {
               <Pressable onPress={onShare} hitSlop={10} style={styles.iconBtn}>
                 <Icon name="share" color={colors.textSecondary} size={18} />
               </Pressable>
-              <Pressable
-                onPress={() => { haptics.medium(); toggleTopic(topic.id); }}
-                style={[styles.followBtn, { backgroundColor: followed ? colors.textPrimary : 'transparent', borderColor: followed ? colors.textPrimary : colors.borderSecondary }]}
-                hitSlop={6}
-              >
-                <Icon name={followed ? 'check' : 'plus'} color={followed ? colors.bgPrimary : colors.textPrimary} size={14} />
-                <Text style={[styles.followText, { color: followed ? colors.bgPrimary : colors.textPrimary }]}>{followed ? 'Folge ich' : 'Folgen'}</Text>
-              </Pressable>
+              <FollowButton following={followed} onPress={() => toggleTopic(topic.id)} entity="thema" />
             </>
           }
         />
@@ -417,8 +410,6 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 32 },
   notFoundHeader: { paddingHorizontal: 20, paddingTop: 14 },
   iconBtn: { padding: 4 },
-  followBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth },
-  followText: { fontSize: 12, fontWeight: '500' },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 },
   title: { ...typography.screenTitle, marginBottom: 4, flex: 1 },
   trendBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, marginTop: 6 },

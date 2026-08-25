@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
 import { useTheme } from '@/theme/useTheme';
 import { useRouter } from 'expo-router';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { sessionSignal } from './liveSession';
 
 interface LiveSession {
   id: string;
@@ -37,11 +38,23 @@ export function LiveBanner() {
   const { colors } = useTheme();
   const router = useRouter();
   const [session, setSession] = useState<LiveSession | null>(getCurrentLiveSession());
+  // getCurrentLiveSession() liefert bei jedem Aufruf ein frisches Objekt —
+  // auch wenn es dieselbe Sitzung beschreibt. Nur bei einer ECHTEN Änderung
+  // des Signals (sessionSignal, siehe liveSession.ts) `setState` aufrufen,
+  // damit LiveBanner nicht jede Minute ohne Grund neu rendert.
+  const lastSigRef = useRef<string | null>(sessionSignal(session));
   const pulse = useState(new Animated.Value(1))[0];
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    const id = setInterval(() => setSession(getCurrentLiveSession()), 60_000);
+    const id = setInterval(() => {
+      const next = getCurrentLiveSession();
+      const sig = sessionSignal(next);
+      if (sig !== lastSigRef.current) {
+        lastSigRef.current = sig;
+        setSession(next);
+      }
+    }, 60_000);
     return () => clearInterval(id);
   }, []);
 

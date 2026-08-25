@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchTopic, fetchTopics, pingApi } from '@/data/dataService';
 import type { Topic } from '@/data/types';
 import { createRequestGuard, shouldSkipBulkFetch } from './liveFetchGuards';
+import { mergeTopics } from './topicMerge';
 
 const CACHE_KEY = '@politclarity:liveCache';
 
@@ -76,16 +77,22 @@ export const useLiveDataStore = create<State>((set, get) => ({
       const data = await fetchTopics();
       if (!guard.isCurrent('bulk', token)) return;
       const now = Date.now();
+      // Merge identity-preservingly: unchanged topics keep their previous
+      // object reference so memoized consumers don't re-render every poll.
+      const merged = mergeTopics(get().topics, data);
+      const topicsChanged = merged !== get().topics;
       const next: Record<string, number> = { ...get().lastFetchedAtByTopic };
       Object.keys(data).forEach((id) => { next[id] = now; });
       set({
-        topics: data,
+        ...(topicsChanged ? { topics: merged } : {}),
         bulkFetchStatus: 'success',
         lastBulkFetchAt: now,
         lastFetchedAtByTopic: next,
         apiOnline: true,
       });
-      persistCache({ topics: data, lastFetchedAtByTopic: next, lastBulkFetchAt: now });
+      if (topicsChanged) {
+        persistCache({ topics: merged, lastFetchedAtByTopic: next, lastBulkFetchAt: now });
+      }
     } catch (e: any) {
       if (!guard.isCurrent('bulk', token)) return;
       set({ bulkFetchStatus: 'error', apiOnline: false });

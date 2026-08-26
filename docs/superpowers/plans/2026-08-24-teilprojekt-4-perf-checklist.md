@@ -6,7 +6,7 @@ Der Performance-Pass wurde per `tsc` (0 Fehler), Unit-Tests (`mergeTopics`/`live
 
 ## Kritisch — der eigentliche Zweck
 
-- [ ] **Keine Re-Render-Kaskade beim 2-Min-Refresh:** React DevTools „Highlight updates" aktivieren, auf der Übersicht 2+ Minuten warten (oder Pull-to-Refresh OHNE Backend-Änderung). Erwartung: die Tiles/Icon/Avatar **blinken NICHT** auf (kein Re-Render), weil `mergeTopics` unveränderte Topic-Referenzen erhält und `React.memo` greift. Nur bei ECHTER Änderung rendern die betroffenen Tiles neu.
+- [ ] **Keine Re-Render-Kaskade beim 2-Min-Refresh:** React DevTools „Highlight updates" aktivieren, auf der Übersicht 2+ Minuten warten (oder Pull-to-Refresh OHNE Backend-Änderung). Erwartung: die Tiles/Icon/Avatar **blinken NICHT** auf (kein Re-Render), weil `mergeTopics` unveränderte Topic-Referenzen erhält und `React.memo` greift. Nur bei ECHTER Änderung rendern die betroffenen Tiles neu. **Wichtig: gegen das ECHTE Backend testen** — bestätigen, dass eine unveränderte Antwort sich NUR in den ausgeblendeten Feldern (`lastCheckedISO`/`lastUpdate`/`sectionFreshness`) unterscheidet; falls das Backend ein anderes Feld pro Antwort variiert, greift die Memo nicht (dann kein Fehler, nur kein Gewinn).
 - [ ] **`FlatList`-Layout korrekt (Haupt-Regressions-Risiko):** jede der 4 Listen öffnen und prüfen:
   - `topics-list`, `akteure-list`, `folgen`, `LiveTopicsList` scrollen flüssig;
   - der Kopf-/Filter-Bereich (jetzt `ListHeaderComponent`) sitzt korrekt oben;
@@ -19,7 +19,8 @@ Der Performance-Pass wurde per `tsc` (0 Fehler), Unit-Tests (`mergeTopics`/`live
 - [ ] **`folgen`-Tab:** ein Thema UND einen Akteur folgen → beide erscheinen (zwei Sektionen, Live-Daten); Pull-to-Refresh lädt neu; Empty-State erst wenn wirklich leer (kein Flash beim Auflösen).
 - [ ] **Lange Listen:** wenn das Backend viele Zeilen liefert — Mount-Zeit + Memory (Profiler) bleiben moderat (Virtualisierung mountet nicht alles up-front); Scrollen ohne Dropped Frames.
 - [ ] **LiveBanner:** pulsiert/aktualisiert nur bei echter Session-Änderung, nicht jede Minute grundlos (React DevTools: kein Minuten-Takt-Re-Render).
-- [ ] **Demo-Modus** (`EXPO_PUBLIC_API_BASE_URL` unset): keine Auto-Fetch-Churn; nur das manuelle Pull-to-Refresh löst überhaupt etwas aus.
+- [ ] **`/frische`-Screen:** die Frische-Zeilen nutzen jetzt die echte Fetch-Zeit (`lastFetchedAtByTopic`), nicht den eingefrorenen `lastCheckedISO` — regelmäßig gepollte, inhaltlich unveränderte Topics bleiben „frisch" (driften NICHT fälschlich auf „veraltet").
+- [ ] **Demo-Modus** (`EXPO_PUBLIC_API_BASE_URL` unset): keine Auto-Fetch-Churn; nur das manuelle Pull-to-Refresh löst überhaupt etwas aus. (Merge greift jetzt auch im Demo-Modus, da `sectionFreshness` beim Vergleich ignoriert wird.)
 
 ## Nicht in diesem Paket (Follow-ups)
 

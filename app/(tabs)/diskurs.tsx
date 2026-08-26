@@ -17,11 +17,15 @@ const HOTNESS_LABEL: Record<'mittel' | 'hoch' | 'sehr-hoch', string> = {
   'sehr-hoch': 'dominant im Diskurs',
 };
 
+// Statische Moduldaten: einmalig auf Modulebene ableiten statt bei jedem Render.
+const DISKURS_LIST = Object.values(diskurse);
+const RECENT_ANALYSES = Object.values(SAMPLE_MEDIA_ANALYSES).slice(0, 3);
+
 export default function DiskursTab() {
   const { colors } = useTheme();
   const router = useRouter();
-  const list = Object.values(diskurse);
-  const recentAnalyses = Object.values(SAMPLE_MEDIA_ANALYSES).slice(0, 3);
+  const list = DISKURS_LIST;
+  const recentAnalyses = RECENT_ANALYSES;
   const { diskurse: liveList, loading: liveLoading, error: liveError, refresh: refreshDiskurse } = useLiveDiskurse();
   const [refreshing, setRefreshing] = useState(false);
 

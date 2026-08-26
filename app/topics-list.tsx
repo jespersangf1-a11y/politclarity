@@ -82,11 +82,10 @@ export default function TopicsListScreen() {
         seen.add(t.id);
         return true;
       })
-      .sort((a, b) => {
-        const da = a.lastCheckedISO ? new Date(a.lastCheckedISO).getTime() : 0;
-        const db = b.lastCheckedISO ? new Date(b.lastCheckedISO).getTime() : 0;
-        return db - da;
-      });
+      // Decorate-sort: Date einmal pro Topic parsen statt pro Vergleich.
+      .map((t) => ({ topic: t, ts: Date.parse(t.lastCheckedISO || '') || 0 }))
+      .sort((a, b) => b.ts - a.ts)
+      .map((entry) => entry.topic);
   }, [liveTopicsMap, validType]);
 
   return (

@@ -38,6 +38,10 @@ import { buildLiveRows } from '@/data/overviewRows';
 type Mode = 'themen' | 'akteure';
 type JurisFilter = 'alle' | 'bund' | 'land' | 'eu' | 'international';
 
+// Statischer Fallback für fehlende Frist-Konfiguration — auf Modulebene, damit
+// TileUrteil bei unverändertem row.fristMap dieselbe Objektreferenz erhält.
+const DEFAULT_FRIST_CFG = { pct: 0, l: '', r: '', muted: true };
+
 export default function OverviewScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -225,6 +229,17 @@ function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRout
     [liveTopicsMap, jurisFilter, focusThemen, focusQuellen]
   );
 
+  // Einmalige Subscription hier statt in jeder RenderRow — getTopic bleibt
+  // referenzstabil, solange sich liveTopicsMap nicht ändert (mergeTopics
+  // erhält Objektidentität bei unveränderten Topics), damit React.memo auf
+  // RenderRow tatsächlich greift.
+  const getTopic = useCallback(
+    (id: string): Topic | undefined => liveTopicsMap[id] || topics[id],
+    [liveTopicsMap]
+  );
+
+  const handleTopic = useCallback((id: string) => router.push(`/topic/${id}`), [router]);
+
   // Demo-Modus / kein Backend konfiguriert: NIE das leere rows-Template rendern.
   if (!IS_LIVE_BACKEND) {
     return (
@@ -255,11 +270,10 @@ function ThemenView({ router, jurisFilter }: { router: ReturnType<typeof useRout
   // Live-Daten vorhanden: Layout-Slots dynamisch füllen, leere Rows entfallen.
   if (liveRows.length === 0) return <FilterEmptyState filter={jurisFilter} />;
 
-  const handleTopic = (id: string) => router.push(`/topic/${id}`);
   return (
     <>
       {liveRows.map((row) => (
-        <RenderRow key={row.id} row={row} onTopic={handleTopic} jurisFilter={jurisFilter} />
+        <RenderRow key={row.id} row={row} onTopic={handleTopic} jurisFilter={jurisFilter} getTopic={getTopic} />
       ))}
     </>
   );
@@ -310,22 +324,24 @@ function FilterEmptyState({ filter }: { filter: JurisFilter }) {
   );
 }
 
-function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: string) => void; jurisFilter: JurisFilter }) {
+type RenderRowProps = {
+  row: RowType;
+  onTopic: (id: string) => void;
+  jurisFilter: JurisFilter;
+  getTopic: (id: string) => Topic | undefined;
+};
+
+const RenderRow = React.memo(function RenderRow({ row, onTopic, jurisFilter, getTopic }: RenderRowProps) {
   const router = useRouter();
-  const liveTopicsMap = useLiveDataStore((s) => s.topics);
-  const getTopic = (id: string): Topic | undefined => liveTopicsMap[id] || topics[id];
-  const matchesFilter = (id: string) => {
-    if (jurisFilter === 'alle') return true;
-    return getTopic(id)?.jurisdiction === jurisFilter;
-  };
-  const activeCount = (() => {
+  const activeCount = useMemo(() => {
     const ids: string[] = [
       ...(row.hero ? [row.hero] : []),
       ...(row.stack || []),
       ...(row.items || []),
     ];
+    const matchesFilter = (id: string) => jurisFilter === 'alle' || getTopic(id)?.jurisdiction === jurisFilter;
     return ids.filter(matchesFilter).filter((id) => getTopic(id)?.activity === 'active').length;
-  })();
+  }, [row, jurisFilter, getTopic]);
   const renderRowContent = () => {
     if (row.layout === 'feat' && row.hero) {
       const heroId = row.hero;
@@ -380,7 +396,7 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
         <View style={styles.rowGrid}>
           {row.items.map((id) => (
             <View key={id} style={{ flex: 1, minWidth: 0 }}>
-              <TileUrteil topic={getTopic(id)} fristCfg={row.fristMap?.[id] || { pct: 0, l: '', r: '', muted: true }} onPress={() => onTopic(id)} />
+              <TileUrteil topic={getTopic(id)} fristCfg={row.fristMap?.[id] || DEFAULT_FRIST_CFG} onPress={() => onTopic(id)} />
             </View>
           ))}
         </View>
@@ -420,7 +436,7 @@ function RenderRow({ row, onTopic, jurisFilter }: { row: RowType; onTopic: (id: 
       {renderRowContent()}
     </View>
   );
-}
+});
 
 // Akteure-Übersicht mit Live-Daten aus dem Backend (Parteien, Ministerien, Institutionen)
 function AkteureView({ router, liveActors, loading, error }: { router: ReturnType<typeof useRouter>; liveActors: BackendActor[]; loading: boolean; error: string | null }) {

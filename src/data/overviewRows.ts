@@ -15,13 +15,11 @@ export function pickByType(
   const matching = topics
     .filter((t) => t.type === type && !exclude.has(t.id))
     .filter((t) => jurisFilter === 'alle' || t.jurisdiction === jurisFilter)
-    .sort((a, b) => {
-      const da = a.lastCheckedISO ? new Date(a.lastCheckedISO).getTime() : 0;
-      const db = b.lastCheckedISO ? new Date(b.lastCheckedISO).getTime() : 0;
-      return db - da;
-    })
+    // Decorate-sort: Date einmal pro Topic parsen statt pro Vergleich.
+    .map((t) => ({ topic: t, ts: Date.parse(t.lastCheckedISO || '') || 0 }))
+    .sort((a, b) => b.ts - a.ts)
     .slice(0, n)
-    .map((t) => t.id);
+    .map((entry) => entry.topic.id);
   matching.forEach((id) => exclude.add(id));
   return matching;
 }

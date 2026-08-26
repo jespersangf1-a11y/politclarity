@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import { View, Text, FlatList, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTheme } from '@/theme/useTheme';
@@ -27,6 +27,56 @@ const TYPE_ICON: Record<TopicType, IconName> = {
   wahlen: 'ballot',
   internationales: 'globe',
 };
+
+// Extrahierte, memoizte Zeilen-Komponente: navigiert selbst (statt eine
+// per-Item-Closure vom Elternteil zu bekommen), damit die Props zwischen
+// FlatList-Renders stabil bleiben und React.memo tatsächlich greift.
+const TopicListRow = React.memo(function TopicListRow({
+  topic,
+  isFirst,
+  isLast,
+}: {
+  topic: Topic;
+  isFirst: boolean;
+  isLast: boolean;
+}) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push(`/topic/${topic.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`${topic.title} öffnen`}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          backgroundColor: pressed ? colors.bgSecondary : 'transparent',
+          borderColor: colors.borderTertiary,
+          borderLeftWidth: StyleSheet.hairlineWidth,
+          borderRightWidth: StyleSheet.hairlineWidth,
+          borderTopWidth: isFirst ? StyleSheet.hairlineWidth : 0,
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderTopLeftRadius: isFirst ? 10 : 0,
+          borderTopRightRadius: isFirst ? 10 : 0,
+          borderBottomLeftRadius: isLast ? 10 : 0,
+          borderBottomRightRadius: isLast ? 10 : 0,
+        },
+      ]}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.rowJuris, { color: colors.textTertiary }]} numberOfLines={1}>{topic.juris}</Text>
+        <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={2}>{topic.title}</Text>
+        <Text style={[styles.rowStatus, { color: colors.textSecondary }]} numberOfLines={2}>
+          {(topic.statusSentence || '').split('.')[0]}.
+        </Text>
+      </View>
+      <View style={styles.rowRight}>
+        {topic.trend ? <TrendArrow trend={topic.trend} size={10} /> : null}
+        <Text style={[styles.rowMeta, { color: colors.textTertiary }]}>{topic.lastUpdate}</Text>
+      </View>
+    </Pressable>
+  );
+});
 
 export default function TopicsListScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
@@ -88,62 +138,55 @@ export default function TopicsListScreen() {
       .map((entry) => entry.topic);
   }, [liveTopicsMap, validType]);
 
+  const keyExtractor = useCallback((item: Topic) => item.id, []);
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: Topic; index: number }) => (
+      <TopicListRow topic={item} isFirst={index === 0} isLast={index === list.length - 1} />
+    ),
+    [list.length]
+  );
+
+  const header = (
+    <>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
+          <Icon name="back" color={colors.textSecondary} size={18} />
+          <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
+        </Pressable>
+      </View>
+      <View style={styles.titleRow}>
+        <Icon name={TYPE_ICON[validType]} color={colors.textPrimary} size={18} />
+        <Text style={[styles.title, { color: colors.textPrimary }]}>{TYPE_LABEL[validType]}</Text>
+      </View>
+      <Text style={[styles.sub, { color: colors.textTertiary }]}>
+        {list.length} {list.length === 1 ? 'Eintrag' : 'Einträge'}, sortiert nach Aktualität
+      </Text>
+    </>
+  );
+
+  const empty = (
+    <View style={[styles.empty, { borderColor: colors.borderTertiary }]}>
+      <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
+        Aktuell keine {TYPE_LABEL[validType]}-Einträge erfasst.
+      </Text>
+    </View>
+  );
+
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bgPrimary }]} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
-            <Icon name="back" color={colors.textSecondary} size={18} />
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>Zurück</Text>
-          </Pressable>
-        </View>
-        <View style={styles.titleRow}>
-          <Icon name={TYPE_ICON[validType]} color={colors.textPrimary} size={18} />
-          <Text style={[styles.title, { color: colors.textPrimary }]}>{TYPE_LABEL[validType]}</Text>
-        </View>
-        <Text style={[styles.sub, { color: colors.textTertiary }]}>
-          {list.length} {list.length === 1 ? 'Eintrag' : 'Einträge'}, sortiert nach Aktualität
-        </Text>
-
-        {list.length === 0 ? (
-          <View style={[styles.empty, { borderColor: colors.borderTertiary }]}>
-            <Text style={[styles.emptyText, { color: colors.textTertiary }]}>
-              Aktuell keine {TYPE_LABEL[validType]}-Einträge erfasst.
-            </Text>
-          </View>
-        ) : (
-          <View style={[styles.list, { borderColor: colors.borderTertiary }]}>
-            {list.map((t, i) => (
-              <Pressable
-                key={t.id}
-                onPress={() => router.push(`/topic/${t.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.title} öffnen`}
-                style={({ pressed }) => [
-                  styles.row,
-                  {
-                    backgroundColor: pressed ? colors.bgSecondary : 'transparent',
-                    borderBottomColor: colors.borderTertiary,
-                    borderBottomWidth: i < list.length - 1 ? StyleSheet.hairlineWidth : 0,
-                  },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowJuris, { color: colors.textTertiary }]} numberOfLines={1}>{t.juris}</Text>
-                  <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={2}>{t.title}</Text>
-                  <Text style={[styles.rowStatus, { color: colors.textSecondary }]} numberOfLines={2}>
-                    {(t.statusSentence || '').split('.')[0]}.
-                  </Text>
-                </View>
-                <View style={styles.rowRight}>
-                  {t.trend ? <TrendArrow trend={t.trend} size={10} /> : null}
-                  <Text style={[styles.rowMeta, { color: colors.textTertiary }]}>{t.lastUpdate}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+      <FlatList
+        data={list}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+      />
     </SafeAreaView>
   );
 }
@@ -159,7 +202,6 @@ const styles = StyleSheet.create({
   sub: { fontSize: 12, marginBottom: 16 },
   empty: { padding: 24, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, alignItems: 'center' },
   emptyText: { fontSize: 13, textAlign: 'center' },
-  list: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 12 },
   rowJuris: { fontSize: 10.5, letterSpacing: 0.2, marginBottom: 3 },
   rowTitle: { fontSize: 13.5, fontWeight: '500', lineHeight: 18, marginBottom: 3 },

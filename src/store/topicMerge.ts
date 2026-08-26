@@ -1,9 +1,15 @@
 import type { Topic } from '@/data/types';
 
 // Compare two topics for RENDER-relevant equality, ignoring the fetch stamps
-// (lastCheckedISO/lastUpdate) that the backend restamps every refresh.
+// (lastCheckedISO/lastUpdate) that the backend restamps every refresh, and
+// ignoring `sectionFreshness` — demo-mode's `ageTopic` (src/data/dataService.ts)
+// restamps its nested `lastCheckedISO` values to `now` on every fetch too, which
+// would otherwise make every demo-mode topic compare unequal on every refresh.
+// This is freshness metadata, not rendered tile content; the topic-detail screen
+// gets fresh data via `refreshTopic`, not this bulk merge.
 function sameContent(a: Topic, b: Topic): boolean {
-  const strip = (t: Topic) => JSON.stringify({ ...t, lastCheckedISO: '', lastUpdate: '' });
+  const strip = (t: Topic) =>
+    JSON.stringify({ ...t, lastCheckedISO: '', lastUpdate: '', sectionFreshness: undefined });
   return strip(a) === strip(b);
 }
 

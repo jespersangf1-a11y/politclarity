@@ -27,6 +27,29 @@ test('changed content replaces the entry', () => {
   assert.equal(merged.x.title, 'Neu');
 });
 
+test('unchanged content keeps the prev reference even when only nested sectionFreshness.*.lastCheckedISO differs (demo-mode ageTopic restamp)', () => {
+  const a: Topic = {
+    ...t('x', 'Titel', '2026-01-01T00:00:00Z'),
+    sectionFreshness: {
+      status: { lastCheckedISO: '2026-01-01T00:00:00Z' },
+      nextSteps: { lastCheckedISO: '2026-01-01T00:00:00Z', changedRecently: false },
+    },
+  };
+  const prev = { x: a };
+  const next = {
+    x: {
+      ...t('x', 'Titel', '2026-02-02T00:00:00Z'), // lastUpdate/lastCheckedISO also differ
+      sectionFreshness: {
+        status: { lastCheckedISO: '2026-02-02T00:00:00Z' },
+        nextSteps: { lastCheckedISO: '2026-02-02T00:00:00Z', changedRecently: false },
+      },
+    },
+  };
+  const merged = mergeTopics(prev, next);
+  assert.equal(merged, prev, 'whole map ref stable when only freshness stamps changed');
+  assert.equal(merged.x, a, 'entry ref preserved despite nested sectionFreshness restamp');
+});
+
 test('added and removed ids are handled; unchanged siblings keep refs', () => {
   const a = t('a', 'A', 'ts');
   const prev = { a, b: t('b', 'B', 'ts') };

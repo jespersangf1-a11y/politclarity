@@ -10,7 +10,7 @@ interface Props {
   accessibilityLabel?: string;
 }
 
-export function TileBase({ big = false, onPress, children, style, accessibilityLabel }: Props) {
+export const TileBase = React.memo(function TileBase({ big = false, onPress, children, style, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -32,7 +32,7 @@ export function TileBase({ big = false, onPress, children, style, accessibilityL
       {children}
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   base: {

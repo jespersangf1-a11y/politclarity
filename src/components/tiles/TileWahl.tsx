@@ -10,7 +10,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function TileWahl({ topic, onPress }: Props) {
+export const TileWahl = React.memo(function TileWahl({ topic, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const cal = topic.cal || { month: '—', day: '—' };
@@ -29,7 +29,7 @@ export function TileWahl({ topic, onPress }: Props) {
       </View>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },

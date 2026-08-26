@@ -10,7 +10,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function TileInternationalHero({ topic, onPress }: Props) {
+export const TileInternationalHero = React.memo(function TileInternationalHero({ topic, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const meet = topic.intlMeeting || { cal: { month: '—', day: '—' }, label: '—', value: '—' };
@@ -38,7 +38,7 @@ export function TileInternationalHero({ topic, onPress }: Props) {
       </View>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   label: { fontSize: 11, fontWeight: '500', marginBottom: 8, letterSpacing: 0.4 },

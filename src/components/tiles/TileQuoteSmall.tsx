@@ -10,7 +10,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-export function TileQuoteSmall({ topic, onPress, style }: Props) {
+export const TileQuoteSmall = React.memo(function TileQuoteSmall({ topic, onPress, style }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   return (
@@ -22,7 +22,7 @@ export function TileQuoteSmall({ topic, onPress, style }: Props) {
       </Text>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   juris: { fontSize: 11, fontWeight: '500', marginBottom: 4, letterSpacing: 0.2 },

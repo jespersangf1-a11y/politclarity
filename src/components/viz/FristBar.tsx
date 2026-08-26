@@ -9,7 +9,7 @@ interface Props {
   muted?: boolean;
 }
 
-export function FristBar({ pct, leftLabel, rightLabel, muted }: Props) {
+export const FristBar = React.memo(function FristBar({ pct, leftLabel, rightLabel, muted }: Props) {
   const { colors } = useTheme();
   return (
     <View style={styles.container}>
@@ -30,7 +30,7 @@ export function FristBar({ pct, leftLabel, rightLabel, muted }: Props) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: { marginTop: 14 },

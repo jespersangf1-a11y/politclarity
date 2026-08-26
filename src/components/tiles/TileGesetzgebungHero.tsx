@@ -10,7 +10,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function TileGesetzgebungHero({ topic, onPress }: Props) {
+export const TileGesetzgebungHero = React.memo(function TileGesetzgebungHero({ topic, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const step = topic.legislativeStep || { current: 1, total: 5, currentLabel: '—' };
@@ -26,7 +26,7 @@ export function TileGesetzgebungHero({ topic, onPress }: Props) {
       </View>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   juris: { fontSize: 11, fontWeight: '500', marginBottom: 6, letterSpacing: 0.2 },

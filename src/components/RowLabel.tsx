@@ -9,7 +9,7 @@ interface Props {
   onAllPress?: () => void;
 }
 
-export function RowLabel({ icon, label, onAllPress }: Props) {
+export const RowLabel = React.memo(function RowLabel({ icon, label, onAllPress }: Props) {
   const { colors } = useTheme();
   return (
     <View style={styles.row}>
@@ -22,7 +22,7 @@ export function RowLabel({ icon, label, onAllPress }: Props) {
       </Pressable>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

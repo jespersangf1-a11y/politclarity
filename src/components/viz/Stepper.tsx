@@ -8,7 +8,7 @@ interface Props {
   currentLabel: string;
 }
 
-export function Stepper({ current, total, currentLabel }: Props) {
+export const Stepper = React.memo(function Stepper({ current, total, currentLabel }: Props) {
   const { colors } = useTheme();
   const dots: React.ReactNode[] = [];
   for (let i = 1; i <= total; i++) {
@@ -48,7 +48,7 @@ export function Stepper({ current, total, currentLabel }: Props) {
       </Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: { marginTop: 18, marginBottom: 4 },

@@ -9,7 +9,7 @@ interface Props {
   context?: string;
 }
 
-export function VoteBar({ yes, no, abstain = 0, context }: Props) {
+export const VoteBar = React.memo(function VoteBar({ yes, no, abstain = 0, context }: Props) {
   const { colors } = useTheme();
   const total = yes + no + abstain;
   const pYes = total > 0 ? (yes / total) * 100 : 0;
@@ -61,7 +61,7 @@ export function VoteBar({ yes, no, abstain = 0, context }: Props) {
       {context ? <Text style={[styles.context, { color: colors.textTertiary }]}>{context}</Text> : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden' },

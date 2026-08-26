@@ -10,7 +10,7 @@ interface Props {
   style?: StyleProp<ViewStyle>;
 }
 
-export function TileSmall({ topic, onPress, style }: Props) {
+export const TileSmall = React.memo(function TileSmall({ topic, onPress, style }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const firstSentence = topic.statusSentence.split('.')[0] + '.';
@@ -24,7 +24,7 @@ export function TileSmall({ topic, onPress, style }: Props) {
       <Text style={[styles.meta, { color: colors.textTertiary }]}>{topic.lastUpdate}</Text>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   juris: { fontSize: 11, fontWeight: '500', marginBottom: 4, letterSpacing: 0.2 },

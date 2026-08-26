@@ -7,7 +7,7 @@ interface Props {
   total: number;
 }
 
-export function MiniStepper({ current, total }: Props) {
+export const MiniStepper = React.memo(function MiniStepper({ current, total }: Props) {
   const { colors } = useTheme();
   const items: React.ReactNode[] = [];
   for (let i = 1; i <= total; i++) {
@@ -39,7 +39,7 @@ export function MiniStepper({ current, total }: Props) {
     }
   }
   return <View style={styles.track}>{items}</View>;
-}
+});
 
 const styles = StyleSheet.create({
   track: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },

@@ -16,7 +16,7 @@ interface Props {
   accessibilityLabel?: string;
 }
 
-export function Icon({
+export const Icon = React.memo(function Icon({
   name,
   size = 18,
   color = 'currentColor',
@@ -81,4 +81,4 @@ export function Icon({
     case 'alert':
       return <Svg {...props}><Path d="M10.3 3.86a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3.14z" /><Line x1="12" y1="9" x2="12" y2="14" /><Circle cx="12" cy="17" r="0.5" fill={color} /></Svg>;
   }
-}
+});

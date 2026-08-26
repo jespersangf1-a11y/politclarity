@@ -11,7 +11,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function TileUrteil({ topic, fristCfg, onPress }: Props) {
+export const TileUrteil = React.memo(function TileUrteil({ topic, fristCfg, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const status = topic.statusSentence.split(';')[0] + '.';
@@ -25,7 +25,7 @@ export function TileUrteil({ topic, fristCfg, onPress }: Props) {
       <FristBar pct={fristCfg.pct} leftLabel={fristCfg.l} rightLabel={fristCfg.r} muted={fristCfg.muted} />
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   juris: { fontSize: 11, fontWeight: '500', marginBottom: 4, letterSpacing: 0.2 },

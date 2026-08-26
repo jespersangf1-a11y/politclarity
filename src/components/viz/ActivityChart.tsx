@@ -7,7 +7,7 @@ interface Props {
   labels: string[];
 }
 
-export function ActivityChart({ values, labels }: Props) {
+export const ActivityChart = React.memo(function ActivityChart({ values, labels }: Props) {
   const { colors } = useTheme();
   const max = Math.max(...values, 1);
   return (
@@ -35,7 +35,7 @@ export function ActivityChart({ values, labels }: Props) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   chart: {

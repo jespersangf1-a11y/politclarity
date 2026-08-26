@@ -11,7 +11,7 @@ interface Props {
   onPress: () => void;
 }
 
-export function TilePerson({ topic, onPress }: Props) {
+export const TilePerson = React.memo(function TilePerson({ topic, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   const person = topic.person || { initials: '??', tint: 'av-info' as const, role: '—' };
@@ -31,7 +31,7 @@ export function TilePerson({ topic, onPress }: Props) {
       </Text>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   avatarWrap: { marginBottom: 12 },

@@ -21,7 +21,7 @@ function speakerInitials(speaker?: string) {
     .toUpperCase();
 }
 
-export function TileQuoteHero({ topic, onPress }: Props) {
+export const TileQuoteHero = React.memo(function TileQuoteHero({ topic, onPress }: Props) {
   if (!topic) return null;
   const { colors } = useTheme();
   return (
@@ -37,7 +37,7 @@ export function TileQuoteHero({ topic, onPress }: Props) {
       </View>
     </TileBase>
   );
-}
+});
 
 const styles = StyleSheet.create({
   mark: {

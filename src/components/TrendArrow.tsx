@@ -12,7 +12,7 @@ interface Props {
   accessibilityLabel?: string;
 }
 
-export function TrendArrow({ trend, size = 12, accessible = false, accessibilityLabel }: Props) {
+export const TrendArrow = React.memo(function TrendArrow({ trend, size = 12, accessible = false, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   if (!trend) return null;
   const color =
@@ -40,7 +40,7 @@ export function TrendArrow({ trend, size = 12, accessible = false, accessibility
       </Svg>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'center' },

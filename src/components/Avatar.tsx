@@ -9,22 +9,28 @@ interface Props {
   size?: number;
 }
 
-export function Avatar({ initials, tint, size = 42 }: Props) {
+// Static tint→theme-key maps, hoisted to module scope so they aren't rebuilt
+// every render. The actual color values are resolved from `colors` per
+// render (theme-dependent), but the structure/keys are fixed.
+const TINT_BG_KEYS = {
+  'av-purple': 'purple50',
+  'av-teal': 'teal50',
+  'av-amber': 'amber50',
+  'av-coral': 'coral50',
+  'av-info': 'bgInfo',
+} as const;
+const TINT_FG_KEYS = {
+  'av-purple': 'purple600',
+  'av-teal': 'teal600',
+  'av-amber': 'amber600',
+  'av-coral': 'coral600',
+  'av-info': 'textInfo',
+} as const;
+
+export const Avatar = React.memo(function Avatar({ initials, tint, size = 42 }: Props) {
   const { colors } = useTheme();
-  const tintBg = {
-    'av-purple': colors.purple50,
-    'av-teal': colors.teal50,
-    'av-amber': colors.amber50,
-    'av-coral': colors.coral50,
-    'av-info': colors.bgInfo,
-  }[tint];
-  const tintFg = {
-    'av-purple': colors.purple600,
-    'av-teal': colors.teal600,
-    'av-amber': colors.amber600,
-    'av-coral': colors.coral600,
-    'av-info': colors.textInfo,
-  }[tint];
+  const tintBg = colors[TINT_BG_KEYS[tint]];
+  const tintFg = colors[TINT_FG_KEYS[tint]];
   return (
     <View
       style={[
@@ -40,7 +46,7 @@ export function Avatar({ initials, tint, size = 42 }: Props) {
       </Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   avatar: { alignItems: 'center', justifyContent: 'center' },

@@ -8,7 +8,7 @@ interface Props {
   width?: number;
 }
 
-export function CalendarPill({ month, day, width = 54 }: Props) {
+export const CalendarPill = React.memo(function CalendarPill({ month, day, width = 54 }: Props) {
   const { colors } = useTheme();
   return (
     <View style={[styles.cal, { width, borderColor: colors.borderSecondary, backgroundColor: colors.bgPrimary }]}>
@@ -20,7 +20,7 @@ export function CalendarPill({ month, day, width = 54 }: Props) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   cal: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 9, overflow: 'hidden' },

@@ -12,7 +12,7 @@ interface Props {
   items: TimelineItem[];
 }
 
-export function Timeline({ items }: Props) {
+export const Timeline = React.memo(function Timeline({ items }: Props) {
   const { colors } = useTheme();
   return (
     <View>
@@ -55,7 +55,7 @@ export function Timeline({ items }: Props) {
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14 },

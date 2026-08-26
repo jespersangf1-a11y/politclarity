@@ -26,28 +26,38 @@ const CLASS_ORDER: Record<UrgencyClass, number> = {
 export function topicToFreshnessRow(
   t: Pick<Topic, 'id' | 'title' | 'urgencyClass' | 'lastCheckedISO'>,
   nowMs: number,
+  // Real fetch/check time (ms) for this topic, e.g. from the live store's
+  // `lastFetchedAtByTopic`. `mergeTopics` freezes `topic.lastCheckedISO` (keeps
+  // the previous object) for content-unchanged topics even though the topic
+  // WAS just re-fetched — so prefer this over the topic's own stamp when given.
+  // Falls back to `t.lastCheckedISO` when absent (demo mode / unknown).
+  fetchedAtMs?: number,
 ): FreshnessRow {
   const urgency: UrgencyClass = t.urgencyClass || 'regular';
   const cfg = URGENCY[urgency];
-  if (!t.lastCheckedISO) {
+  const effectiveLastCheckedISO = fetchedAtMs !== undefined ? new Date(fetchedAtMs).toISOString() : t.lastCheckedISO;
+  if (!effectiveLastCheckedISO) {
     return { id: t.id, title: t.title, urgency, status: 'unknown', ageMin: Infinity };
   }
-  const last = new Date(t.lastCheckedISO).getTime();
+  const last = new Date(effectiveLastCheckedISO).getTime();
   if (isNaN(last)) {
-    return { id: t.id, title: t.title, urgency, lastCheckedISO: t.lastCheckedISO, status: 'aging', ageMin: Infinity };
+    return { id: t.id, title: t.title, urgency, lastCheckedISO: effectiveLastCheckedISO, status: 'aging', ageMin: Infinity };
   }
   const ageMin = (nowMs - last) / 60000;
   const status: FreshnessRow['status'] =
     ageMin < cfg.staleAfterMin / 2 ? 'fresh' : ageMin < cfg.staleAfterMin ? 'aging' : 'stale';
-  return { id: t.id, title: t.title, urgency, lastCheckedISO: t.lastCheckedISO, status, ageMin };
+  return { id: t.id, title: t.title, urgency, lastCheckedISO: effectiveLastCheckedISO, status, ageMin };
 }
 
 export function buildFreshnessRows(
   topics: Record<string, Pick<Topic, 'id' | 'title' | 'urgencyClass' | 'lastCheckedISO'>>,
   nowMs: number,
+  // Optional: real fetch times keyed by topic id (live store's `lastFetchedAtByTopic`).
+  // See `topicToFreshnessRow` for why this takes priority over `lastCheckedISO`.
+  lastFetchedAtByTopic?: Record<string, number>,
 ): FreshnessRow[] {
   return Object.values(topics)
-    .map((t) => topicToFreshnessRow(t, nowMs))
+    .map((t) => topicToFreshnessRow(t, nowMs, lastFetchedAtByTopic?.[t.id]))
     .sort((a, b) => (CLASS_ORDER[a.urgency] - CLASS_ORDER[b.urgency]) || (b.ageMin - a.ageMin));
 }
 

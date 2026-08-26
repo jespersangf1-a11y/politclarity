@@ -16,7 +16,14 @@ export default function FrischeScreen() {
   const router = useRouter();
 
   const liveTopics = useLiveDataStore((s) => s.topics);
-  const rows = useMemo(() => buildFreshnessRows(liveTopics, Date.now()), [liveTopics]);
+  // `mergeTopics` freezes `topic.lastCheckedISO` for content-unchanged topics,
+  // so derive "last checked" from the store's actual per-topic fetch times
+  // instead — otherwise topics polled every 2 min drift toward "alternd"/"veraltet".
+  const lastFetchedAtByTopic = useLiveDataStore((s) => s.lastFetchedAtByTopic);
+  const rows = useMemo(
+    () => buildFreshnessRows(liveTopics, Date.now(), lastFetchedAtByTopic),
+    [liveTopics, lastFetchedAtByTopic],
+  );
 
   const stats = useMemo(() => {
     const s = { fresh: 0, aging: 0, stale: 0, unknown: 0 };

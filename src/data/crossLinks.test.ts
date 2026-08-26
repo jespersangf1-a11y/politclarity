@@ -37,6 +37,41 @@ test('topicToFreshnessRow defaults urgency to regular', () => {
   assert.equal(row.urgency, 'regular');
 });
 
+test('topicToFreshnessRow prefers fetchedAtMs over a frozen (stale) lastCheckedISO', () => {
+  // Simulates mergeTopics freezing the topic object (old lastCheckedISO) while
+  // the store's lastFetchedAtByTopic reflects that a fetch actually happened now.
+  const frozenLastChecked = isoMinAgo(40 * 24 * 60); // would read as "stale" on its own
+  const row = topicToFreshnessRow(
+    { id: 't5', title: 'E', urgencyClass: 'regular', lastCheckedISO: frozenLastChecked } as any,
+    NOW,
+    NOW - 60_000, // fetched 1 minute ago
+  );
+  assert.equal(row.status, 'fresh');
+  assert.ok(Math.abs(row.ageMin - 1) < 0.001);
+  assert.equal(row.lastCheckedISO, new Date(NOW - 60_000).toISOString());
+});
+
+test('topicToFreshnessRow falls back to lastCheckedISO when fetchedAtMs is absent', () => {
+  const row = topicToFreshnessRow(
+    { id: 't6', title: 'F', urgencyClass: 'regular', lastCheckedISO: isoMinAgo(1) } as any,
+    NOW,
+  );
+  assert.equal(row.status, 'fresh');
+  assert.equal(row.lastCheckedISO, isoMinAgo(1));
+});
+
+test('buildFreshnessRows threads lastFetchedAtByTopic per-id, overriding only matched ids', () => {
+  const topics = {
+    a: { id: 'a', title: 'A', urgencyClass: 'regular', lastCheckedISO: isoMinAgo(40 * 24 * 60) }, // frozen/stale
+    b: { id: 'b', title: 'B', urgencyClass: 'regular', lastCheckedISO: isoMinAgo(5) }, // no override entry
+  } as any;
+  const rows = buildFreshnessRows(topics, NOW, { a: NOW - 60_000 });
+  const a = rows.find((r) => r.id === 'a')!;
+  const b = rows.find((r) => r.id === 'b')!;
+  assert.equal(a.status, 'fresh', 'a overridden by fetch time -> fresh instead of stale');
+  assert.equal(b.status, 'fresh', 'b unaffected, uses its own lastCheckedISO');
+});
+
 test('buildFreshnessRows sorts by urgency class then by age descending', () => {
   const topics = {
     a: { id: 'a', title: 'A', urgencyClass: 'regular', lastCheckedISO: isoMinAgo(10) },
